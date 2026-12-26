@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<title>RS Personal Control</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f31;--line:#2b3a52;--muted:#9eacc2;--white:#f4f7fb;--blue:#5ba7ff;--green:#42c58a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 100% -10%,#1b3456 0%,transparent 60%),var(--bg);color:var(--white);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(28px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;padding:22px 2px 18px}.brand{display:flex;gap:12px;align-items:center}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#337fd1,#17406f);display:grid;place-items:center;font-size:23px}.brand b{font-size:18px}.brand small{display:block;color:var(--muted);margin-top:3px}.pill{font-size:11px;color:#9dcaff;border:1px solid #31577e;background:#132a43;border-radius:99px;padding:7px 10px}
+.hero{background:linear-gradient(130deg,#1a3556,#17243a 70%);border:1px solid #315174;border-radius:22px;padding:20px;margin-bottom:17px}.hero h1{font-size:23px;margin:0 0 7px}.hero p{color:#b8c8dc;font-size:13px;line-height:1.6;margin:0}.herofoot{display:flex;align-items:center;gap:9px;margin-top:17px;font-size:12px;color:#b9d7f6}.dot{width:8px;height:8px;background:var(--green);border-radius:50%}
+.section{font-size:14px;color:#c9d6e7;margin:23px 2px 11px;font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.tile,.wide{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px}.tile{min-height:145px}.tilehead,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.ico{font-size:22px}.state{font-size:10px;color:var(--muted);background:#26354a;border-radius:99px;padding:5px 8px}.tile h3{font-size:14px;margin:13px 0 5px}.tile p,.wide p{font-size:11px;line-height:1.6;color:var(--muted);margin:0 0 13px}.toggle,.action{border:1px solid #3a587b;background:#1b3552;color:#c9e2ff;padding:9px 12px;border-radius:11px;font-size:11px;font-weight:650}.toggle[aria-expanded=true]{background:#174c3c;color:#8df0c2}.wide{margin-top:11px}.row strong{font-size:13px}.row small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.detail{display:none;border-top:1px solid var(--line);margin-top:13px;padding-top:12px;color:#c9d6e7;font-size:12px;line-height:1.7}.detail.open{display:block}.detail ol{padding-left:20px;margin:6px 0}.notice{margin-top:17px;padding:14px;border-radius:15px;background:#302817;border:1px solid #5b4927;color:#f2d9a2;font-size:11px;line-height:1.6}.log{margin-top:11px;color:var(--muted);font-size:11px;line-height:1.8;min-height:24px}.footer{text-align:center;color:#6f8098;font-size:10px;padding:24px 0 6px}.install{display:none;margin-top:12px}.install.show{display:block}@media(max-width:390px){.grid{gap:8px}.tile{padding:12px}.hero{padding:17px}.brand b{font-size:16px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand"><div class="logo">🛡️</div><div><b>RS Personal Control</b><small>ব্যক্তিগত কন্ট্রোল প্যানেল</small></div></div><span class="pill">iPhone</span></header>
+<section class="hero"><h1>আপনার নিয়ন্ত্রণ কেন্দ্র</h1><p>iPhone-এর প্রয়োজনীয় গোপনীয়তা ও অনুমতি সেটিংসের নির্দেশনা এক জায়গায়। প্রতিটি বাটনে চাপ দিলে বিস্তারিত খুলবে।</p><div class="herofoot"><span class="dot"></span><span id="ready">ড্যাশবোর্ড প্রস্তুত</span></div><button class="action install" id="installBtn">হোম স্ক্রিনে যোগ করুন</button></section>
+<div class="section">দ্রুত সেটিংস</div>
+<section class="grid">
+<article class="tile"><div class="tilehead"><span class="ico">📷</span><span class="state">iPhone Settings</span></div><h3>ক্যামেরা</h3><p>কোন অ্যাপ ক্যামেরা ব্যবহার করতে পারবে তা নিয়ন্ত্রণ করুন।</p><button class="toggle" data-info="camera" aria-expanded="false">নির্দেশনা দেখুন</button></article>
+<article class="tile"><div class="tilehead"><span class="ico">🎙️</span><span class="state">iPhone Settings</span></div><h3>মাইক্রোফোন</h3><p>মাইক্রোফোনের অনুমতি ও গোপনীয়তা পরীক্ষা করুন।</p><button class="toggle" data-info="mic" aria-expanded="false">নির্দেশনা দেখুন</button></article>
+<article class="tile"><div class="tilehead"><span class="ico">📍</span><span class="state">iPhone Settings</span></div><h3>লোকেশন</h3><p>Location Services ও অ্যাপভিত্তিক অনুমতি দেখুন।</p><button class="toggle" data-info="location" aria-expanded="false">নির্দেশনা দেখুন</button></article>
+<article class="tile"><div class="tilehead"><span class="ico">🔔</span><span class="state">iPhone Settings</span></div><h3>নোটিফিকেশন</h3><p>অ্যাপের নোটিফিকেশন ও সতর্কবার্তা পরিচালনা করুন।</p><button class="toggle" data-info="notify" aria-expanded="false">নির্দেশনা দেখুন</button></article>
+</section>
+<div class="section">ডিভাইস ও নিরাপত্তা</div>
+<section class="wide"><div class="row"><div><strong>🔐 গোপনীয়তা ও নিরাপত্তা</strong><small>অনুমতি, অ্যাপ অ্যাক্সেস ও নিরাপত্তা পরীক্ষা</small></div><button class="action" data-info="privacy">বিস্তারিত</button></div><div class="detail" id="detail-privacy"></div></section>
+<section class="wide"><div class="row"><div><strong>⚙️ iPhone Settings</strong><small>সেটিংস অ্যাপে গিয়ে পরিবর্তন করুন</small></div><button class="action" data-info="settings">কীভাবে যাবেন</button></div><div class="detail" id="detail-settings"></div></section>
+<div class="section">নির্দেশনা</div><section class="wide"><strong id="info-title" style="font-size:13px">একটি অপশন বেছে নিন</strong><p id="info-body" style="margin:8px 0 0">উপরের বাটনে চাপ দিলে এখানে ধাপে ধাপে নির্দেশনা দেখাবে।</p><div class="log" id="log" aria-live="polite">আপনার পছন্দের অপশন নির্বাচন করুন।</div></section>
+<div class="notice">গুরুত্বপূর্ণ: এই অ্যাপ iPhone-এর সিস্টেম অনুমতি নিজে থেকে চালু/বন্ধ করতে পারে না এবং অন্য ফোনের ক্যামেরা, মাইক্রোফোন বা লোকেশন নিয়ন্ত্রণ করে না। Samsung Galaxy A01-এর সঙ্গে বাস্তব সংযোগ করতে হলে সেই ফোনে আলাদা অনুমোদিত companion app/service লাগবে।</div>
+<footer class="footer">RS Personal Control · iPhone Prototype</footer>
+</main>
+<script>
+const info={
+ camera:["ক্যামেরার অনুমতি","Settings → Privacy & Security → Camera খুলুন। যে অ্যাপকে ক্যামেরা ব্যবহার করতে দিতে চান সেটি চালু রাখুন; প্রয়োজন না হলে বন্ধ করুন।"],
+ mic:["মাইক্রোফোনের অনুমতি","Settings → Privacy & Security → Microphone খুলে অ্যাপভিত্তিক অনুমতি পরীক্ষা করুন।"],
+ location:["লোকেশন সেটিংস","Settings → Privacy & Security → Location Services খুলুন। প্রয়োজন অনুযায়ী অ্যাপের অনুমতি ও Precise Location ঠিক করুন।"],
+ notify:["নোটিফিকেশন","Settings → Notifications খুলে অ্যাপ নির্বাচন করুন। Allow Notifications ও Alert Style প্রয়োজনমতো বদলান।"],
+ privacy:["গোপনীয়তা ও নিরাপত্তা","Settings → Privacy & Security থেকে Camera, Microphone, Location Services, Tracking এবং Safety Check পর্যালোচনা করুন।"],
+ settings:["iPhone Settings","Home Screen থেকে Settings অ্যাপ খুলুন। এই ওয়েব অ্যাপ সিস্টেম সেটিংস সরাসরি বদলাতে পারে না।"]
+};
+function showInfo(key){
+ const [title,body]=info[key];
+ document.getElementById("info-title").textContent=title;
+ document.getElementById("info-body").textContent=body;
+ document.getElementById("log").textContent="নির্দেশনা দেখানো হয়েছে: "+title;
+ const detail=document.getElementById("detail-"+key);
+ if(detail){detail.textContent=body;detail.classList.toggle("open");}
+}
+document.querySelectorAll("[data-info]").forEach(btn=>btn.addEventListener("click",()=>{
+ const key=btn.dataset.info;showInfo(key);
+ if(btn.classList.contains("toggle")){
+  const open=btn.getAttribute("aria-expanded")==="true";
+  btn.setAttribute("aria-expanded",String(!open));
+  btn.textContent=open?"নির্দেশনা দেখুন":"নির্দেশনা বন্ধ করুন";
+ }
+}));
+let installPrompt=null;
+const installBtn=document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;installBtn.classList.add("show")});
+installBtn.addEventListener("click",async()=>{
+ if(!installPrompt){document.getElementById("log").textContent="Safari-তে Share → Add to Home Screen ব্যবহার করুন।";return}
+ installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.classList.remove("show");
+});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)) document.getElementById("ready").textContent="iPhone-এ ব্যবহারের জন্য প্রস্তুত";
+</script></body></html>
