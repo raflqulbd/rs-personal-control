@@ -59,7 +59,6 @@ class MainActivity : ComponentActivity() {
  private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   if (granted) startCameraStream() else status.text = "ক্যামেরার অনুমতি দেওয়া হয়নি। ভিডিও পাঠানো বন্ধ আছে।"
  }
- private val cameraMicRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
  private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
 
  override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity() {
   root.addView(text("iPhone-এ এই কোডটি লিখুন:",14f,0xFFFFFFFF.toInt()))
   codeState=text("সংযোগ কোড তৈরি হচ্ছে…",25f,0xFF8DF0C2.toInt()); root.addView(codeState)
   root.addView(button("নতুন সংযোগ কোড তৈরি করুন"){createPairingCode()})
-  root.addView(button("ক্যামেরা ও মাইক্রোফোনের অনুমতি দিন"){cameraMicRequest.launch(arrayOf(Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO))})
+  root.addView(button("শুধু ক্যামেরার অনুমতি দিন"){cameraPermission.launch(Manifest.permission.CAMERA)})
   root.addView(button("লোকেশনের অনুমতি দিন"){locationRequest.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))})
   root.addView(button("অনুমতির অবস্থা আবার দেখুন"){refreshStates()})
   startCameraButton=button("ক্যামেরা চালু করে iPhone-এ পাঠান"){requestCameraStart()}
