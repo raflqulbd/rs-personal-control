@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
  private var videoTrack: VideoTrack? = null
  private var peer: PeerConnection? = null
  private val pendingIce = mutableListOf<IceCandidate>()
+ private fun recordCameraStage(stage: String) { prefs.edit().putString("last_camera_stage", stage).commit() }
 
  private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   refreshStates()
@@ -92,7 +93,10 @@ class MainActivity : ComponentActivity() {
   root.addView(text("নিরাপত্তা: iPhone থেকে অনুরোধ এলেও আপনার এই বাটনে চাপ ও Android ক্যামেরা অনুমতি ছাড়া ক্যামেরা চালু হবে না। চালু থাকলে এই অ্যাপ খোলা রাখুন।",12f,0xFFF2D9A2.toInt()))
   setContentView(root); refreshStates()
   prefs.getString("last_java_crash", null)?.let { crash ->
-   status.text = "আগেরবার অ্যাপ বন্ধ হওয়ার ত্রুটি সংরক্ষিত হয়েছে: " + crash.take(700)
+   status.text = "আগেরবারের ত্রুটি: " + crash.take(500)
+  }
+  prefs.getString("last_camera_stage", null)?.let { stage ->
+   status.text = "আগেরবার ক্যামেরা চালুর সময় অ্যাপ বন্ধ হয়েছিল। শেষ ধাপ: $stage"
   }
   createPairingCode()
  }
@@ -199,22 +203,29 @@ class MainActivity : ComponentActivity() {
   status.text="ক্যামেরা সংযোগ তৈরি হচ্ছে…"
   try{
    PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions())
+   recordCameraStage("EGL তৈরি")
    egl=EglBase.create()
    val e=egl!!
    factory=PeerConnectionFactory.builder()
     .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext,true,true))
     .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
     .createPeerConnectionFactory()
+   recordCameraStage("ক্যামেরা তালিকা পড়া")
    val enumerator=Camera2Enumerator(this)
    val cameraName=enumerator.deviceNames.firstOrNull{enumerator.isFrontFacing(it)}
     ?: enumerator.deviceNames.firstOrNull{enumerator.isBackFacing(it)}
     ?: throw IllegalStateException("ক্যামেরা পাওয়া যায়নি")
+   recordCameraStage("ক্যামেরা capturer তৈরি")
    capturer=enumerator.createCapturer(cameraName,null) as? CameraVideoCapturer
     ?: throw IllegalStateException("ক্যামেরা চালু করা যায়নি")
+   recordCameraStage("Texture helper তৈরি")
    textureHelper=SurfaceTextureHelper.create("RSCameraThread",e.eglBaseContext)
    videoSource=factory!!.createVideoSource(false)
+   recordCameraStage("ক্যামেরা initialize")
    capturer!!.initialize(textureHelper, this, videoSource!!.capturerObserver)
+   recordCameraStage("ক্যামেরা startCapture")
    capturer!!.startCapture(640,480,15)
+   recordCameraStage("ভিডিও ট্র্যাক তৈরি")
    videoTrack=factory!!.createVideoTrack("rs-camera-track",videoSource)
    val config=PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()))
    peer=factory!!.createPeerConnection(config,object:PeerConnection.Observer{
@@ -248,9 +259,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreateFailure(error:String){runOnUiThread{status.text="ভিডিও Offer তৈরি হয়নি: $error";stopCameraStream("ক্যামেরা চালু করা যায়নি।")}}
     override fun onSetFailure(error:String){}
    },MediaConstraints())
+   recordCameraStage("ভিডিও অফার তৈরি")
    stopCameraButton.isEnabled=true
    status.text="ক্যামেরা চালু। iPhone-এ ভিডিও সংযোগের অপেক্ষা…"
-  }catch(e:Exception){stopCameraStream("ক্যামেরা চালু হয়নি: ${e.message ?: "অজানা সমস্যা"}")}
+  }catch(e:Throwable){
+   recordCameraStage("ত্রুটি: ${e.javaClass.simpleName}: ${e.message ?: "বিস্তারিত নেই"}")
+   stopCameraStream("ক্যামেরা চালু হয়নি: ${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}")
+  }
  }
  private fun setRemoteAnswer(sdp:JSONObject){
   val type=if(sdp.optString("type")=="answer")SessionDescription.Type.ANSWER else return
