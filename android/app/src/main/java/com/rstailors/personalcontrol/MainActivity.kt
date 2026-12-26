@@ -13,7 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
-import org.webrtc.Camera2Enumerator
+import org.webrtc.Camera1Enumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -229,8 +229,8 @@ class MainActivity : ComponentActivity() {
     .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext,true,true))
     .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
     .createPeerConnectionFactory()
-   recordCameraStage("ক্যামেরা তালিকা পড়া")
-   val enumerator=Camera2Enumerator(this)
+   recordCameraStage("Camera1 ক্যামেরা তালিকা পড়া")
+   val enumerator=Camera1Enumerator(true) // Galaxy A01-এ Camera2 HAL ক্র্যাশ এড়াতে Camera1 ব্যবহার
    val cameraName=enumerator.deviceNames.firstOrNull{enumerator.isFrontFacing(it)}
     ?: enumerator.deviceNames.firstOrNull{enumerator.isBackFacing(it)}
     ?: throw IllegalStateException("ক্যামেরা পাওয়া যায়নি")
