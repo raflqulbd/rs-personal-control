@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             }
 
         root.addView(text("RS Companion", 26f, 0xFFFFFFFF.toInt()))
-        root.addView(text("Samsung ফোনের অনুমতি ও সংযোগ প্রস্তুতি", 15f, 0xFFB8C8DC.toInt()))
+        root.addView(text("Redmi Note 7 Pro-এর অনুমতি ও সংযোগ প্রস্তুতি", 15f, 0xFFB8C8DC.toInt()))
         status = text("এই অ্যাপ শুধু আপনার স্পষ্ট অনুমতিতে কাজ করবে।", 13f, 0xFF8FC4FF.toInt())
         root.addView(status)
         cameraState = text("", 14f, 0xFFFFFFFF.toInt()); root.addView(cameraState)
