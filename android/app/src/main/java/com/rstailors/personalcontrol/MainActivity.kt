@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
   locationState=text("",14f,0xFFFFFFFF.toInt()); root.addView(locationState)
   root.addView(text("iPhone-এ এই কোডটি লিখুন:",14f,0xFFFFFFFF.toInt()))
   codeState=text("সংযোগ কোড তৈরি হচ্ছে…",25f,0xFF8DF0C2.toInt()); root.addView(codeState)
-  root.addView(button("নতুন সংযোগ কোড তৈরি করুন"){createPairingCode()})
+  root.addView(button("নতুন সংযোগ কোড তৈরি করুন"){createPairingCode(true)})
   root.addView(button("শুধু ক্যামেরার অনুমতি দিন"){cameraPermission.launch(Manifest.permission.CAMERA)})
   root.addView(button("লোকেশনের অনুমতি দিন"){locationRequest.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))})
   root.addView(button("অনুমতির অবস্থা আবার দেখুন"){refreshStates()})
@@ -98,7 +98,13 @@ class MainActivity : ComponentActivity() {
   prefs.getString("last_camera_stage", null)?.let { stage ->
    status.text = "আগেরবার ক্যামেরা চালুর সময় অ্যাপ বন্ধ হয়েছিল। শেষ ধাপ: $stage"
   }
-  createPairingCode()
+  val savedSession=prefs.getString("session_id",null)
+  val savedToken=prefs.getString("device_token",null)
+  if(savedSession!=null && savedToken!=null){
+   codeState.text="আগের সংযোগ সংরক্ষিত"
+   status.text="আগের iPhone সংযোগ পুনরায় চালু হচ্ছে…"
+   startPolling()
+  } else createPairingCode()
  }
  private fun installCrashRecorder() {
   val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -134,7 +140,12 @@ class MainActivity : ComponentActivity() {
   val response=stream.bufferedReader().use{it.readText()}; c.disconnect()
   val j=JSONObject(response); if(j.has("error"))throw IllegalStateException(j.getString("error")); return j
  }
- private fun createPairingCode(){
+ private fun createPairingCode(forceNew:Boolean=false){
+  if(forceNew){
+   polling=false
+   handler.removeCallbacksAndMessages(null)
+   prefs.edit().remove("session_id").remove("device_token").apply()
+  }
   status.text="নিরাপদ সংযোগ কোড তৈরি করা হচ্ছে…"
   worker.execute{
    try{
@@ -151,6 +162,7 @@ class MainActivity : ComponentActivity() {
   polling=true
   val task=object:Runnable{
    override fun run(){
+    if(!polling)return
     if(isFinishing){polling=false;return}
     val session=prefs.getString("session_id",null); val token=prefs.getString("device_token",null)
     if(session!=null&&token!=null)worker.execute{
@@ -180,7 +192,14 @@ class MainActivity : ComponentActivity() {
         }
        }
       }
-     }catch(e:Exception){runOnUiThread{if(!isFinishing)status.text="সংযোগ পরীক্ষা: ${e.message ?: "অপেক্ষা করছে"}"}}
+     }catch(e:Exception){
+      val message=e.message ?: "অপেক্ষা করছে"
+      if(message.contains("Session expired or revoked",true)){
+       prefs.edit().remove("session_id").remove("device_token").apply()
+       polling=false
+       runOnUiThread{if(!isFinishing)createPairingCode()}
+      } else runOnUiThread{if(!isFinishing)status.text="সংযোগ পরীক্ষা: $message"}
+     }
     }
     handler.postDelayed(this,1500)
    }
