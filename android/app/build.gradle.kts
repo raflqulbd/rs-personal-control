@@ -6,7 +6,7 @@ android {
     namespace = "com.rstailors.personalcontrol"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.rstailors.personalcontrol"
+        applicationId = "com.rstailors.personalcontrol.test"
         minSdk = 29
         targetSdk = 35
         versionCode = 4
