@@ -6,11 +6,11 @@ android {
     namespace = "com.rstailors.personalcontrol"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.rstailors.personalcontrol.test"
+        applicationId = "com.rstailors.personalcontrol.test2"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
