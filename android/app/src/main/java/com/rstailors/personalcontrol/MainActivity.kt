@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
+  installCrashRecorder()
   val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(28,42,28,28); setBackgroundColor(0xFF0B1220.toInt()) }
   fun text(value:String,size:Float,color:Int)=TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(0,10,0,10) }
   fun button(value:String,action:()->Unit)=Button(this).apply { text=value; setOnClickListener{action()}; layoutParams=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{topMargin=7} }
@@ -89,7 +90,29 @@ class MainActivity : ComponentActivity() {
   stopCameraButton.isEnabled=false
   root.addView(stopCameraButton)
   root.addView(text("নিরাপত্তা: iPhone থেকে অনুরোধ এলেও আপনার এই বাটনে চাপ ও Android ক্যামেরা অনুমতি ছাড়া ক্যামেরা চালু হবে না। চালু থাকলে এই অ্যাপ খোলা রাখুন।",12f,0xFFF2D9A2.toInt()))
-  setContentView(root); refreshStates(); createPairingCode()
+  setContentView(root); refreshStates()
+  prefs.getString("last_java_crash", null)?.let { crash ->
+   status.text = "আগেরবার অ্যাপ বন্ধ হওয়ার ত্রুটি সংরক্ষিত হয়েছে: " + crash.take(700)
+  }
+  createPairingCode()
+ }
+ private fun installCrashRecorder() {
+  val previous = Thread.getDefaultUncaughtExceptionHandler()
+  Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+   val details = buildString {
+    append(error.javaClass.name)
+    append(": ")
+    append(error.message ?: "no message")
+    append("\\nThread: ")
+    append(thread.name)
+    append("\\n")
+    append(android.util.Log.getStackTraceString(error))
+   }
+   getSharedPreferences("rs_control", MODE_PRIVATE).edit()
+    .putString("last_java_crash", details.take(4000))
+    .apply()
+   previous?.uncaughtException(thread, error)
+  }
  }
  private fun granted(permission:String)=ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED
  private fun refreshStates(){
