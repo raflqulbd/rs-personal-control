@@ -9,8 +9,8 @@ android {
         applicationId = "com.rstailors.personalcontrol"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -23,4 +23,6 @@ android {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
+    // WebRTC engine for encrypted real-time camera transport.
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
 }
