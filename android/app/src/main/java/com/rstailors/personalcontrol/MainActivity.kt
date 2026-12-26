@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
  private var lastSignalId = 0L
  private var polling = false
  private var cameraRequested = false
+ private var startAfterCameraPermission = false
  private var egl: EglBase? = null
  private var factory: PeerConnectionFactory? = null
  private var capturer: CameraVideoCapturer? = null
@@ -57,7 +58,10 @@ class MainActivity : ComponentActivity() {
  private val pendingIce = mutableListOf<IceCandidate>()
 
  private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-  if (granted) startCameraStream() else status.text = "ক্যামেরার অনুমতি দেওয়া হয়নি। ভিডিও পাঠানো বন্ধ আছে।"
+  refreshStates()
+  if (granted && startAfterCameraPermission) { startAfterCameraPermission = false; startCameraStream() }
+  else if (granted) status.text = "ক্যামেরার অনুমতি দেওয়া আছে। আপনি চাইলে iPhone-এর অনুরোধের পর Start Camera চাপুন।"
+  else { startAfterCameraPermission = false; status.text = "ক্যামেরার অনুমতি দেওয়া হয়নি। ভিডিও পাঠানো বন্ধ আছে।" }
  }
  private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
 
@@ -163,7 +167,7 @@ class MainActivity : ComponentActivity() {
  }
  private fun requestCameraStart(){
   if(!cameraRequested){status.text="আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।";return}
-  if(!granted(Manifest.permission.CAMERA)){cameraPermission.launch(Manifest.permission.CAMERA);return}
+  if(!granted(Manifest.permission.CAMERA)){startAfterCameraPermission=true;cameraPermission.launch(Manifest.permission.CAMERA);return}
   startCameraStream()
  }
  private fun startCameraStream(){
