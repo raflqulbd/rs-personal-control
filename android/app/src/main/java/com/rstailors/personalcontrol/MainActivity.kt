@@ -105,6 +105,9 @@ class MainActivity : ComponentActivity() {
    status.text="আগের iPhone সংযোগ পুনরায় চালু হচ্ছে…"
    startPolling()
   } else createPairingCode()
+  prefs.getString("last_camera_stage", null)?.let { stage ->
+   status.text = "আগেরবার ক্যামেরা চালুর সময় অ্যাপ বন্ধ হয়েছিল। শেষ ধাপ: $stage"
+  }
  }
  private fun installCrashRecorder() {
   val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -218,6 +221,7 @@ class MainActivity : ComponentActivity() {
  }
  private fun startCameraStream(){
   if(peer!=null)return
+  recordCameraStage("ক্যামেরা সংযোগ শুরু")
   startCameraButton.isEnabled=false
   status.text="ক্যামেরা সংযোগ তৈরি হচ্ছে…"
   try{
@@ -278,7 +282,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreateFailure(error:String){runOnUiThread{status.text="ভিডিও Offer তৈরি হয়নি: $error";stopCameraStream("ক্যামেরা চালু করা যায়নি।")}}
     override fun onSetFailure(error:String){}
    },MediaConstraints())
-   recordCameraStage("ভিডিও অফার তৈরি")
+   prefs.edit().remove("last_camera_stage").commit()
    stopCameraButton.isEnabled=true
    status.text="ক্যামেরা চালু। iPhone-এ ভিডিও সংযোগের অপেক্ষা…"
   }catch(e:Throwable){
