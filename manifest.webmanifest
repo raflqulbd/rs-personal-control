@@ -1,0 +1,10 @@
+{
+  "name": "RS Personal Control",
+  "short_name": "RS Control",
+  "lang": "bn",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "iPhone personal privacy settings guide"
+}
