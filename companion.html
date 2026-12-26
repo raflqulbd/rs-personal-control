@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><title>RS Companion</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;padding:20px 16px 36px;background:#0b1220;color:#f4f7fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:620px;margin:auto}.brand{color:#8fc4ff;font-weight:700;margin:8px 0 22px}.hero,.card{background:#141f31;border:1px solid #2b3a52;border-radius:18px;padding:17px;margin:12px 0}.hero{background:linear-gradient(130deg,#1a3556,#17243a)}h1{font-size:23px;margin:0 0 8px}p{font-size:13px;color:#b8c8dc;line-height:1.65}.btn{width:100%;border:1px solid #3a587b;background:#1b3552;color:#d9ebff;border-radius:12px;padding:13px;font-size:14px;font-weight:650;margin-top:9px}video{width:100%;border-radius:14px;background:#05080e;margin-top:12px;max-height:280px}#result{white-space:pre-wrap;font-size:12px;color:#a9d9ff;line-height:1.7}.warn{background:#302817;border:1px solid #5b4927;border-radius:14px;padding:13px;color:#f2d9a2;font-size:12px;line-height:1.65}.muted{color:#93a5bd;font-size:11px}
+</style></head>
+<body><main>
+<div class="brand">🛡️ RS Personal Control · Companion</div>
+<section class="hero"><h1>Samsung Companion সেটআপ</h1><p>এই পেজটি আপনার Samsung ফোনে খুলুন। প্রতিটি সুবিধা চালু করতে সংশ্লিষ্ট বাটনে চাপ দিন এবং Android-এর অনুমতি নিজে দিন।</p></section>
+<section class="card"><b>📷 ক্যামেরা পরীক্ষা</b><p>চাপ দিলে ক্যামেরার অনুমতি চাইবে এবং এই পেজে লাইভ প্রিভিউ দেখাবে।</p><button class="btn" id="camera">ক্যামেরা চালু করুন</button><video id="preview" autoplay playsinline muted></video></section>
+<section class="card"><b>🎙️ মাইক্রোফোন পরীক্ষা</b><p>মাইক্রোফোন ব্যবহারের অনুমতি চাইবে। এই পেজ বন্ধ করলে স্ট্রিম বন্ধ হবে।</p><button class="btn" id="mic">মাইক্রোফোন পরীক্ষা করুন</button></section>
+<section class="card"><b>📍 লোকেশন পরীক্ষা</b><p>আপনার বর্তমান অবস্থান জানতে অনুমতি চাইবে।</p><button class="btn" id="loc">লোকেশন দেখান</button></section>
+<section class="card"><b>সংযোগের অবস্থা</b><div id="result">এখনও কোনো অনুমতি পরীক্ষা করা হয়নি।</div></section>
+<div class="warn">গুরুত্বপূর্ণ: এই প্রাথমিক Companion পেজে ক্যামেরার প্রিভিউ শুধু Samsung ফোনেই দেখা যায়। এটি এখনও iPhone-এ ভিডিও/অডিও/লোকেশন পাঠায় না। iPhone থেকে দূর থেকে দেখার ব্যবস্থা করতে নিরাপদ সার্ভার ও WebRTC সংযোগ পরবর্তী ধাপে যোগ করতে হবে। কোনো অনুমতি গোপনে নেওয়া হয় না।</div>
+<p class="muted">RS Personal Control · ব্যক্তিগত ব্যবহারের প্রাথমিক Companion</p>
+</main>
+<script>
+const result=document.getElementById("result"),video=document.getElementById("preview");
+let cameraStream=null,micStream=null;
+function log(s){result.textContent=s}
+document.getElementById("camera").onclick=async()=>{
+ try{if(!navigator.mediaDevices?.getUserMedia)throw Error("এই ব্রাউজারে ক্যামেরা সুবিধা নেই। HTTPS-এ খুলুন।");
+ if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
+ cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+ video.srcObject=cameraStream;log("ক্যামেরার অনুমতি দেওয়া হয়েছে। প্রিভিউ এই Samsung ফোনেই দেখা যাচ্ছে।");
+ }catch(e){log("ক্যামেরা চালু হয়নি: "+e.message)}
+};
+document.getElementById("mic").onclick=async()=>{
+ try{if(!navigator.mediaDevices?.getUserMedia)throw Error("এই ব্রাউজারে মাইক্রোফোন সুবিধা নেই। HTTPS-এ খুলুন।");
+ if(micStream)micStream.getTracks().forEach(t=>t.stop());
+ micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+ log("মাইক্রোফোনের অনুমতি দেওয়া হয়েছে। পরীক্ষা শেষ হলে বাটন আবার চাপলে স্ট্রিম বন্ধ হবে।");
+ }catch(e){log("মাইক্রোফোন চালু হয়নি: "+e.message)}
+};
+document.getElementById("loc").onclick=()=>{
+ if(!navigator.geolocation){log("এই ব্রাউজারে লোকেশন সুবিধা নেই।");return}
+ log("লোকেশনের অনুমতি চাওয়া হচ্ছে…");
+ navigator.geolocation.getCurrentPosition(p=>log("লোকেশন অনুমোদিত।\nঅক্ষাংশ: "+p.coords.latitude+"\nদ্রাঘিমাংশ: "+p.coords.longitude+"\nনির্ভুলতা: "+Math.round(p.coords.accuracy)+" মিটার"),e=>log("লোকেশন পাওয়া যায়নি: "+e.message),{enableHighAccuracy:true,timeout:15000});
+};
+window.addEventListener("pagehide",()=>{[cameraStream,micStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()))});
+</script></body></html>
