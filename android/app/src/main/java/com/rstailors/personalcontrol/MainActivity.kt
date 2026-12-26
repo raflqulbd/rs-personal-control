@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
   fun text(value:String,size:Float,color:Int)=TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(0,10,0,10) }
   fun button(value:String,action:()->Unit)=Button(this).apply { text=value; setOnClickListener{action()}; layoutParams=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{topMargin=7} }
   root.addView(text("RS Companion",26f,0xFFFFFFFF.toInt()))
-  root.addView(text("Redmi Note 7 Pro · নিরাপদ সংযোগ",16f,0xFFB8C8DC.toInt()))
+  root.addView(text("Samsung Galaxy A01 · নিরাপদ সংযোগ",16f,0xFFB8C8DC.toInt()))
   status=text("আপনার অনুমতি ও নিয়ন্ত্রণে সংযোগ হবে।",13f,0xFF8FC4FF.toInt()); root.addView(status)
   cameraState=text("",14f,0xFFFFFFFF.toInt()); root.addView(cameraState)
   micState=text("",14f,0xFFFFFFFF.toInt()); root.addView(micState)
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
       if(signals!=null)for(i in 0 until signals.length()){
        val s=signals.getJSONObject(i);lastSignalId=maxOf(lastSignalId,s.getLong("id"))
        if(s.optJSONObject("payload")?.optString("type")=="ping"){
-        post(JSONObject().put("action","send").put("session_id",session).put("role","device").put("token",token).put("payload",JSONObject().put("type","pong").put("message","Redmi connected")))
+        post(JSONObject().put("action","send").put("session_id",session).put("role","device").put("token",token).put("payload",JSONObject().put("type","pong").put("message","Samsung Galaxy A01 connected")))
         runOnUiThread{status.text="iPhone-এর সঙ্গে সংযোগ পরীক্ষা সফল হয়েছে।"}
        }
       }
