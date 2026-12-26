@@ -1,7 +1,6 @@
 package com.rstailors.personalcontrol
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -10,10 +9,11 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.view.ViewGroup
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var cameraState: TextView
     private lateinit var micState: TextView
