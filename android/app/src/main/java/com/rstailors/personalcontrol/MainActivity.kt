@@ -1,4 +1,5 @@
 package com.rstailors.personalcontrol
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -12,6 +13,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -22,6 +37,8 @@ class MainActivity : ComponentActivity() {
  private lateinit var micState: TextView
  private lateinit var locationState: TextView
  private lateinit var codeState: TextView
+ private lateinit var startCameraButton: Button
+ private lateinit var stopCameraButton: Button
  private val worker = Executors.newSingleThreadExecutor()
  private val handler = Handler(Looper.getMainLooper())
  private val prefs by lazy { getSharedPreferences("rs_control", MODE_PRIVATE) }
@@ -29,6 +46,19 @@ class MainActivity : ComponentActivity() {
  private val publishableKey = "sb_publishable_qE8IKfUUUc8slit20lLL_Q_Vee_Qcvq"
  private var lastSignalId = 0L
  private var polling = false
+ private var cameraRequested = false
+ private var egl: EglBase? = null
+ private var factory: PeerConnectionFactory? = null
+ private var capturer: CameraVideoCapturer? = null
+ private var textureHelper: SurfaceTextureHelper? = null
+ private var videoSource: VideoSource? = null
+ private var videoTrack: VideoTrack? = null
+ private var peer: PeerConnection? = null
+ private val pendingIce = mutableListOf<IceCandidate>()
+
+ private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+  if (granted) startCameraStream() else status.text = "ক্যামেরার অনুমতি দেওয়া হয়নি। ভিডিও পাঠানো বন্ধ আছে।"
+ }
  private val cameraMicRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
  private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
 
@@ -49,7 +79,13 @@ class MainActivity : ComponentActivity() {
   root.addView(button("ক্যামেরা ও মাইক্রোফোনের অনুমতি দিন"){cameraMicRequest.launch(arrayOf(Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO))})
   root.addView(button("লোকেশনের অনুমতি দিন"){locationRequest.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))})
   root.addView(button("অনুমতির অবস্থা আবার দেখুন"){refreshStates()})
-  root.addView(text("নিরাপত্তা: কোড ৩ মিনিটের জন্য কার্যকর এবং একবারই ব্যবহার করা যাবে। এই সংস্করণে সংযোগ পরীক্ষা আছে; লাইভ ক্যামেরা, অডিও বা স্ক্রিন শেয়ারিং এখনো চালু হয়নি।",12f,0xFFF2D9A2.toInt()))
+  startCameraButton=button("ক্যামেরা চালু করে iPhone-এ পাঠান"){requestCameraStart()}
+  startCameraButton.isEnabled=false
+  root.addView(startCameraButton)
+  stopCameraButton=button("ক্যামেরা বন্ধ করুন"){stopCameraStream("আপনি ক্যামেরা বন্ধ করেছেন।")}
+  stopCameraButton.isEnabled=false
+  root.addView(stopCameraButton)
+  root.addView(text("নিরাপত্তা: iPhone থেকে অনুরোধ এলেও আপনার এই বাটনে চাপ ও Android ক্যামেরা অনুমতি ছাড়া ক্যামেরা চালু হবে না। চালু থাকলে এই অ্যাপ খোলা রাখুন।",12f,0xFFF2D9A2.toInt()))
   setContentView(root); refreshStates(); createPairingCode()
  }
  private fun granted(permission:String)=ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED
@@ -93,17 +129,141 @@ class MainActivity : ComponentActivity() {
       val signals=r.optJSONArray("signals")
       if(signals!=null)for(i in 0 until signals.length()){
        val s=signals.getJSONObject(i);lastSignalId=maxOf(lastSignalId,s.getLong("id"))
-       if(s.optJSONObject("payload")?.optString("type")=="ping"){
-        post(JSONObject().put("action","send").put("session_id",session).put("role","device").put("token",token).put("payload",JSONObject().put("type","pong").put("message","Samsung Galaxy A01 connected")))
-        runOnUiThread{status.text="iPhone-এর সঙ্গে সংযোগ পরীক্ষা সফল হয়েছে।"}
+       val payload=s.optJSONObject("payload") ?: continue
+       when(payload.optString("type")){
+        "ping" -> { sendSignal(JSONObject().put("type","pong").put("message","Samsung Galaxy A01 connected")); runOnUiThread{status.text="iPhone-এর সঙ্গে সংযোগ পরীক্ষা সফল হয়েছে।"} }
+        "camera_request" -> runOnUiThread{
+         cameraRequested=true
+         startCameraButton.isEnabled=true
+         status.text="iPhone ক্যামেরা দেখতে চায়। আপনি চাইলে নিচের বাটনে চাপুন।"
+        }
+        "answer" -> {
+         val sdp=payload.optJSONObject("sdp")
+         if(sdp!=null)runOnUiThread{setRemoteAnswer(sdp)}
+        }
+        "ice" -> {
+         val c=payload.optJSONObject("candidate")
+         if(c!=null){
+          val candidate=IceCandidate(c.optString("sdpMid"),c.optInt("sdpMLineIndex"),c.optString("candidate"))
+          runOnUiThread{addRemoteIce(candidate)}
+         }
+        }
        }
       }
-     }catch(_:Exception){}
+     }catch(e:Exception){runOnUiThread{if(!isFinishing)status.text="সংযোগ পরীক্ষা: ${e.message ?: "অপেক্ষা করছে"}"}}
     }
-    handler.postDelayed(this,3000)
+    handler.postDelayed(this,1500)
    }
   }
   handler.post(task)
  }
- override fun onDestroy(){handler.removeCallbacksAndMessages(null);worker.shutdown();super.onDestroy()}
+ private fun sendSignal(payload:JSONObject){
+  val session=prefs.getString("session_id",null) ?: return
+  val token=prefs.getString("device_token",null) ?: return
+  post(JSONObject().put("action","send").put("session_id",session).put("role","device").put("token",token).put("payload",payload))
+ }
+ private fun requestCameraStart(){
+  if(!cameraRequested){status.text="আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।";return}
+  if(!granted(Manifest.permission.CAMERA)){cameraPermission.launch(Manifest.permission.CAMERA);return}
+  startCameraStream()
+ }
+ private fun startCameraStream(){
+  if(peer!=null)return
+  startCameraButton.isEnabled=false
+  status.text="ক্যামেরা সংযোগ তৈরি হচ্ছে…"
+  try{
+   PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions())
+   egl=EglBase.create()
+   val e=egl!!
+   factory=PeerConnectionFactory.builder()
+    .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext,true,true))
+    .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
+    .createPeerConnectionFactory()
+   val enumerator=Camera2Enumerator(this)
+   val cameraName=enumerator.deviceNames.firstOrNull{enumerator.isFrontFacing(it)}
+    ?: enumerator.deviceNames.firstOrNull{enumerator.isBackFacing(it)}
+    ?: throw IllegalStateException("ক্যামেরা পাওয়া যায়নি")
+   capturer=enumerator.createCapturer(cameraName,null) as? CameraVideoCapturer
+    ?: throw IllegalStateException("ক্যামেরা চালু করা যায়নি")
+   textureHelper=SurfaceTextureHelper.create("RSCameraThread",e.eglBaseContext)
+   videoSource=factory!!.createVideoSource(false)
+   capturer!!.initialize(textureHelper, this, videoSource!!.capturerObserver)
+   capturer!!.startCapture(640,480,15)
+   videoTrack=factory!!.createVideoTrack("rs-camera-track",videoSource)
+   val config=PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()))
+   peer=factory!!.createPeerConnection(config,object:PeerConnection.Observer{
+    override fun onSignalingChange(state:PeerConnection.SignalingState) {}
+    override fun onIceConnectionChange(state:PeerConnection.IceConnectionState){runOnUiThread{status.text="ভিডিও সংযোগ: $state"}}
+    override fun onIceConnectionReceivingChange(receiving:Boolean) {}
+    override fun onIceGatheringChange(state:PeerConnection.IceGatheringState) {}
+    override fun onIceCandidate(candidate:IceCandidate){
+     worker.execute{try{sendSignal(JSONObject().put("type","ice").put("candidate",JSONObject().put("sdpMid",candidate.sdpMid).put("sdpMLineIndex",candidate.sdpMLineIndex).put("candidate",candidate.sdp)))}catch(e:Exception){runOnUiThread{status.text="ICE পাঠানো যায়নি: ${e.message}"}}}
+    }
+    override fun onIceCandidatesRemoved(candidates:Array<IceCandidate>) {}
+    override fun onAddStream(stream:org.webrtc.MediaStream) {}
+    override fun onRemoveStream(stream:org.webrtc.MediaStream) {}
+    override fun onDataChannel(channel:org.webrtc.DataChannel) {}
+    override fun onRenegotiationNeeded() {}
+    override fun onAddTrack(receiver:org.webrtc.RtpReceiver, streams:Array<out org.webrtc.MediaStream>) {}
+   }) ?: throw IllegalStateException("ভিডিও পিয়ার তৈরি হয়নি")
+   peer!!.addTrack(videoTrack, listOf("rs-camera-stream"))
+   peer!!.createOffer(object:SdpObserver{
+    override fun onCreateSuccess(desc:SessionDescription){
+     peer?.setLocalDescription(object:SdpObserver{
+      override fun onCreateSuccess(d:SessionDescription){
+       worker.execute{try{sendSignal(JSONObject().put("type","offer").put("sdp",JSONObject().put("type",d.type.canonicalForm()).put("sdp",d.description)))}catch(e:Exception){runOnUiThread{status.text="Offer পাঠানো যায়নি: ${e.message}"}}}
+      }
+      override fun onSetSuccess(){ }
+      override fun onCreateFailure(error:String){runOnUiThread{status.text="SDP তৈরি হয়নি: $error"}}
+      override fun onSetFailure(error:String){runOnUiThread{status.text="SDP সেট হয়নি: $error"}}
+     },desc)
+    }
+    override fun onSetSuccess(){}
+    override fun onCreateFailure(error:String){runOnUiThread{status.text="ভিডিও Offer তৈরি হয়নি: $error";stopCameraStream("ক্যামেরা চালু করা যায়নি।")}}
+    override fun onSetFailure(error:String){}
+   },MediaConstraints())
+   stopCameraButton.isEnabled=true
+   status.text="ক্যামেরা চালু। iPhone-এ ভিডিও সংযোগের অপেক্ষা…"
+  }catch(e:Exception){stopCameraStream("ক্যামেরা চালু হয়নি: ${e.message ?: "অজানা সমস্যা"}")}
+ }
+ private fun setRemoteAnswer(sdp:JSONObject){
+  val type=if(sdp.optString("type")=="answer")SessionDescription.Type.ANSWER else return
+  val description=SessionDescription(type,sdp.optString("sdp"))
+  peer?.setRemoteDescription(object:SdpObserver{
+   override fun onSetSuccess(){
+    synchronized(pendingIce){pendingIce.forEach{peer?.addIceCandidate(it)};pendingIce.clear()}
+    runOnUiThread{status.text="iPhone-এর সঙ্গে ভিডিও সংযোগ স্থাপন হচ্ছে…"}
+   }
+   override fun onSetFailure(error:String){runOnUiThread{status.text="উত্তর গ্রহণ হয়নি: $error"}}
+   override fun onCreateSuccess(d:SessionDescription){}
+   override fun onCreateFailure(error:String){}
+  },description)
+ }
+ private fun addRemoteIce(candidate:IceCandidate){
+  val p=peer ?: return
+  if(p.remoteDescription==null)synchronized(pendingIce){pendingIce.add(candidate)} else p.addIceCandidate(candidate)
+ }
+ private fun stopCameraStream(message:String){
+  try{capturer?.stopCapture()}catch(_:Exception){}
+  try{capturer?.dispose()}catch(_:Exception){}
+  capturer=null
+  peer?.close();peer?.dispose();peer=null
+  videoTrack?.dispose();videoTrack=null
+  videoSource?.dispose();videoSource=null
+  textureHelper?.dispose();textureHelper=null
+  factory?.dispose();factory=null
+  egl?.release();egl=null
+  synchronized(pendingIce){pendingIce.clear()}
+  runOnUiThread{
+   stopCameraButton.isEnabled=false
+   startCameraButton.isEnabled=cameraRequested
+   status.text=message
+  }
+ }
+ override fun onDestroy(){
+  handler.removeCallbacksAndMessages(null)
+  stopCameraStream("অ্যাপ বন্ধ হয়েছে।")
+  worker.shutdown()
+  super.onDestroy()
+ }
 }
