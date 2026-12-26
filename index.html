@@ -80,13 +80,13 @@ function savePair(p){pairData=p;localStorage.setItem("rs_pc_pair",JSON.stringify
 if(pairData&&pairData.session_id&&pairData.controller_token){testBtn.disabled=false;pairMsg("আগের সংযোগের তথ্য এই iPhone-এ সংরক্ষিত আছে।")}
 pairBtn.addEventListener("click",async()=>{const code=document.getElementById("pairCode").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)){pairMsg("১২ অক্ষরের সঠিক কোড লিখুন।");return}pairBtn.disabled=true;pairMsg("কোড যাচাই হচ্ছে…");try{const d=await rsCall({action:"claim-controller",pairing_code:code});savePair({session_id:d.session_id,controller_token:d.controller_token,role:"controller"})}catch(e){pairMsg("সংযোগ হয়নি: "+e.message)}finally{pairBtn.disabled=false}});
 
-let livePc=null,livePollTimer=null,liveCursor=0;
+let livePc=null,livePollTimer=null,liveCursor=0,pendingLiveIce=[];
 const liveState=document.getElementById("liveState"),remoteVideo=document.getElementById("remoteVideo"),stopLiveBtn=document.getElementById("stopLiveBtn");
 async function liveSend(payload){if(!pairData)throw Error("আগে Samsung যুক্ত করুন");return rsCall({action:"send",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,payload})}
 async function startLive(){
  if(!pairData){liveState.textContent="আগে Samsung যুক্ত করুন";return}
  if(livePc)return;
- liveCursor=0;livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ liveCursor=0;pendingLiveIce=[];livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
  livePc.ontrack=e=>{remoteVideo.srcObject=e.streams[0];remoteVideo.style.display="block";liveState.textContent="ভিডিও পাওয়া যাচ্ছে"};
  livePc.onconnectionstatechange=()=>{if(livePc)liveState.textContent="ভিডিও সংযোগ: "+livePc.connectionState};
  livePc.onicecandidate=e=>{if(e.candidate)liveSend({type:"ice",candidate:e.candidate.toJSON()}).catch(x=>liveState.textContent=x.message)};
@@ -97,15 +97,15 @@ async function startLive(){
    const d=await rsCall({action:"poll",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,after_id:liveCursor});
    for(const s of(d.signals||[])){liveCursor=Math.max(liveCursor,Number(s.id)||0);const p=s.payload||{};
     if(p.type==="offer"&&livePc&&livePc.signalingState==="stable"){
-     await livePc.setRemoteDescription(p.sdp);const a=await livePc.createAnswer();await livePc.setLocalDescription(a);
+     await livePc.setRemoteDescription(p.sdp);for(const c of pendingLiveIce){try{await livePc.addIceCandidate(c)}catch(_){}}pendingLiveIce=[];const a=await livePc.createAnswer();await livePc.setLocalDescription(a);
      await liveSend({type:"answer",sdp:{type:a.type,sdp:a.sdp}});
-    }else if(p.type==="ice"&&p.candidate&&livePc&&livePc.remoteDescription){try{await livePc.addIceCandidate(p.candidate)}catch(_){}}
+    }else if(p.type==="ice"&&p.candidate&&livePc){if(livePc.remoteDescription){try{await livePc.addIceCandidate(p.candidate)}catch(_){}}else{pendingLiveIce.push(p.candidate)}}
     else if(p.type==="camera_waiting")liveState.textContent="Samsung-এ Start Camera চাপুন";
    }
   }catch(e){liveState.textContent="সংযোগ সমস্যা: "+e.message}
  },1200);
 }
-function stopLive(){if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;if(livePc){livePc.close();livePc=null}remoteVideo.srcObject=null;remoteVideo.style.display="none";stopLiveBtn.disabled=true;document.getElementById("startLiveBtn").disabled=false;liveState.textContent="ভিডিও দেখা বন্ধ"}
+function stopLive(){if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;if(livePc){livePc.close();livePc=null}pendingLiveIce=[];remoteVideo.srcObject=null;remoteVideo.style.display="none";stopLiveBtn.disabled=true;document.getElementById("startLiveBtn").disabled=false;liveState.textContent="ভিডিও দেখা বন্ধ"}
 document.getElementById("startLiveBtn").addEventListener("click",startLive);
 stopLiveBtn.addEventListener("click",stopLive);
 
