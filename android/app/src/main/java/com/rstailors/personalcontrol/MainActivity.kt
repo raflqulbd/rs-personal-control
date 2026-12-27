@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
         root.addView(start)
         stop = action("ক্যামেরা বন্ধ করুন") { stopForegroundCamera() }
         root.addView(stop)
-        root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে স্থায়ী নোটিফিকেশন দেখা যাবে। স্ক্রিন বন্ধ বা অন্য অ্যাপ ব্যবহার করলেও সেশন চলবে; বন্ধ করতে Stop চাপুন।", 12f, 0xFFF2D9A2.toInt()))
+        root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে স্থায়ী নোটিফিকেশন দেখা যাবে। ব্যাকগ্রাউন্ড সার্ভিস দিয়ে স্ক্রিন বন্ধ বা অন্য অ্যাপ ব্যবহারের সময়ও সেশন চালু রাখার চেষ্টা হবে; ফোনের সিস্টেম সীমাবদ্ধতা থাকতে পারে। বন্ধ করতে Stop চাপুন।", 12f, 0xFFF2D9A2.toInt()))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
