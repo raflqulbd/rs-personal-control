@@ -59,7 +59,7 @@ class CameraSessionService : Service() {
             acquire()
         }
         startApprovedCamera()
-        beginPolling()
+        if (peer != null) beginPolling() else return START_NOT_STICKY
         return START_NOT_STICKY
     }
 
