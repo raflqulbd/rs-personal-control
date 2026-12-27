@@ -2,6 +2,7 @@ package com.rstailors.personalcontrol
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.app.ActivityManager
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -128,8 +129,18 @@ class MainActivity : ComponentActivity() {
         refreshButtons()
     }
 
+    private fun isCameraServiceRunning(): Boolean {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == CameraSessionService::class.java.name
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        if (prefs.getBoolean("camera_session_active", false) && !isCameraServiceRunning()) {
+            prefs.edit().putBoolean("camera_session_active", false).apply()
+        }
         if (!prefs.getBoolean("camera_session_active", false) && sessionId != null && deviceToken != null && !polling) {
             beginPolling()
         }
