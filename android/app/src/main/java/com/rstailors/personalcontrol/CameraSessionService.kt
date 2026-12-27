@@ -54,9 +54,14 @@ class CameraSessionService : Service() {
         prefs.edit().putBoolean("camera_session_active", true).apply()
         cursor = prefs.getLong("signal_cursor", 0L)
         val pm = getSystemService(POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RSCompanion:CameraSession").apply {
-            setReferenceCounted(false)
-            acquire()
+        try {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RSCompanion:CameraSession").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: SecurityException) {
+            wakeLock = null
+            updateNotification("ব্যাটারি-সেভার সীমাবদ্ধতা — ক্যামেরা চালু রাখার নিশ্চয়তা নেই")
         }
         startApprovedCamera()
         if (peer != null) beginPolling() else return START_NOT_STICKY
