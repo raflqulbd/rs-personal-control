@@ -72,7 +72,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashRecorder()
-        window.decorView.keepScreenOn = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(26, 34, 26, 28)
@@ -99,9 +98,9 @@ class MainActivity : ComponentActivity() {
         root.addView(action("ক্যামেরার অনুমতি দিন") { cameraPermission.launch(Manifest.permission.CAMERA) })
         start = action("ক্যামেরা চালু করে iPhone-এ পাঠান") { requestCamera() }
         root.addView(start)
-        stop = action("ক্যামেরা বন্ধ করুন") { stopCamera("আপনি ক্যামেরা বন্ধ করেছেন।") }
+        stop = action("ক্যামেরা বন্ধ করুন") { stopForegroundCamera() }
         root.addView(stop)
-        root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে অ্যাপটি সামনে খোলা রাখুন।", 12f, 0xFFF2D9A2.toInt()))
+        root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে স্থায়ী নোটিফিকেশন দেখা যাবে। স্ক্রিন বন্ধ বা অন্য অ্যাপ ব্যবহার করলেও সেশন চলবে; বন্ধ করতে Stop চাপুন।", 12f, 0xFFF2D9A2.toInt()))
         setContentView(root)
         cursor = prefs.getLong("signal_cursor", 0L)
         val oldStage = prefs.getString("last_camera_stage", null)
@@ -124,8 +123,8 @@ class MainActivity : ComponentActivity() {
     private fun show(message: String) { runOnUiThread { status?.text = message } }
     private fun refreshButtons() {
         runOnUiThread {
-            start?.isEnabled = cameraRequested && peer == null
-            stop?.isEnabled = peer != null
+            start?.isEnabled = cameraRequested && !prefs.getBoolean("camera_session_active", false)
+            stop?.isEnabled = prefs.getBoolean("camera_session_active", false)
         }
     }
     private fun hasCamera() = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -213,7 +212,28 @@ class MainActivity : ComponentActivity() {
     private fun requestCamera() {
         if (!cameraRequested) { show("আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।"); return }
         if (!hasCamera()) { cameraPermission.launch(Manifest.permission.CAMERA); return }
-        startCamera()
+        cameraRequested = false
+        polling = false
+        main.removeCallbacksAndMessages(null)
+        prefs.edit().putBoolean("camera_session_active", true).apply()
+        val intent = android.content.Intent(this, CameraSessionService::class.java).setAction(CameraSessionService.ACTION_START)
+        try {
+            ContextCompat.startForegroundService(this, intent)
+            show("ক্যামেরা সেশন চালু হচ্ছে। নোটিফিকেশন থেকে যেকোনো সময় বন্ধ করতে পারবেন।")
+        } catch (e: Exception) {
+            prefs.edit().putBoolean("camera_session_active", false).apply()
+            show("ক্যামেরা সেশন চালু হয়নি: " + (e.message ?: "সিস্টেম সীমাবদ্ধতা"))
+        }
+        refreshButtons()
+    }
+
+    private fun stopForegroundCamera() {
+        val intent = android.content.Intent(this, CameraSessionService::class.java).setAction(CameraSessionService.ACTION_STOP)
+        startService(intent)
+        prefs.edit().putBoolean("camera_session_active", false).apply()
+        show("আপনি ক্যামেরা সেশন বন্ধ করেছেন।")
+        refreshButtons()
+        if (!polling) beginPolling()
     }
 
     private fun startCamera() {
