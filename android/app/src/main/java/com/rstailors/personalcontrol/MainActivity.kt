@@ -120,6 +120,14 @@ class MainActivity : ComponentActivity() {
         refreshButtons()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!prefs.getBoolean("camera_session_active", false) && sessionId != null && deviceToken != null && !polling) {
+            beginPolling()
+        }
+        refreshButtons()
+    }
+
     private fun show(message: String) { runOnUiThread { status?.text = message } }
     private fun refreshButtons() {
         runOnUiThread {
