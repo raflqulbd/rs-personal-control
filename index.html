@@ -105,7 +105,7 @@ async function startLive(){
   }catch(e){liveState.textContent="সংযোগ সমস্যা: "+e.message}
  },1200);
 }
-function stopLive(){if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;if(livePc){livePc.close();livePc=null}pendingLiveIce=[];remoteVideo.srcObject=null;remoteVideo.style.display="none";document.getElementById("videoPlaceholder").style.display="block";stopLiveBtn.disabled=true;document.getElementById("startLiveBtn").disabled=false;liveState.textContent="ভিডিও দেখা বন্ধ"}
+function stopLive(){if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;if(livePc&&pairData){liveSend({type:"stop_camera"}).catch(()=>{});}if(livePc){livePc.close();livePc=null}pendingLiveIce=[];remoteVideo.srcObject=null;remoteVideo.style.display="none";document.getElementById("videoPlaceholder").style.display="block";stopLiveBtn.disabled=true;document.getElementById("startLiveBtn").disabled=false;liveState.textContent="ভিডিও বন্ধের নির্দেশ পাঠানো হয়েছে"}
 document.getElementById("startLiveBtn").addEventListener("click",startLive);
 stopLiveBtn.addEventListener("click",stopLive);
 
