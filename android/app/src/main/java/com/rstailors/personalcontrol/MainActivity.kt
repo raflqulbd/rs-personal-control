@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && cameraRequested) startCamera()
+        if (granted && cameraRequested) requestCamera()
         else show(if (granted) "ক্যামেরার অনুমতি দেওয়া আছে। iPhone-এর অনুরোধ এলে চালু করুন।" else "ক্যামেরার অনুমতি দেওয়া হয়নি।")
         refreshButtons()
     }
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         if (sessionId != null && deviceToken != null) {
             code?.text = "আগের সংযোগ সংরক্ষিত"
             show("আগের সংযোগ পুনরায় চালু হচ্ছে…")
-            beginPolling()
+            if (!prefs.getBoolean("camera_session_active", false)) beginPolling() else show("ক্যামেরা সেশন ব্যাকগ্রাউন্ডে চালু আছে। নোটিফিকেশন থেকে বন্ধ করতে পারবেন।")
         } else createPairing(false)
         refreshButtons()
     }
