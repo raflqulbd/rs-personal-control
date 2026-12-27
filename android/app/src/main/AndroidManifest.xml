@@ -5,6 +5,7 @@
  <uses-permission android:name="android.permission.CAMERA" />
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
  <application android:allowBackup="false" android:label="RS Companion" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
   <service android:name=".CameraSessionService" android:exported="false" android:foregroundServiceType="camera" />
   <activity android:name=".MainActivity" android:exported="true">
