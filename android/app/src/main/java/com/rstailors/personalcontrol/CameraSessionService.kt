@@ -51,6 +51,7 @@ class CameraSessionService : Service() {
         }
         createChannel()
         startForeground(ID, buildNotification("ক্যামেরা সেশন চালু হচ্ছে"))
+        prefs.edit().putBoolean("camera_session_active", true).apply()
         cursor = prefs.getLong("signal_cursor", 0L)
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RSCompanion:CameraSession").apply {
@@ -235,6 +236,7 @@ class CameraSessionService : Service() {
         synchronized(pendingIce) { pendingIce.clear() }
         try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         wakeLock = null
+        prefs.edit().putBoolean("camera_session_active", false).apply()
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         stopSelf()
     }
