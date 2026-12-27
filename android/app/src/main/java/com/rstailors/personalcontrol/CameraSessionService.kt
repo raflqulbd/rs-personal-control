@@ -27,6 +27,7 @@ class CameraSessionService : Service() {
     private val apiKey = "sb_publishable_qE8IKfUUUc8slit20lLL_Q_Vee_Qcvq"
     private var cursor = 0L
     private var polling = false
+    private var lastControllerSignalAt = 0L
     private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
     private var capturer: CameraVideoCapturer? = null
@@ -53,6 +54,7 @@ class CameraSessionService : Service() {
         startForeground(ID, buildNotification("ক্যামেরা সেশন চালু হচ্ছে"))
         prefs.edit().putBoolean("camera_session_active", true).apply()
         cursor = prefs.getLong("signal_cursor", 0L)
+        lastControllerSignalAt = System.currentTimeMillis()
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         try {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RSCompanion:CameraSession").apply {
@@ -119,6 +121,10 @@ class CameraSessionService : Service() {
                 if (ContextCompat.checkSelfPermission(this@CameraSessionService, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                     stopSession(); return
                 }
+                if (System.currentTimeMillis() - lastControllerSignalAt > 60_000L) {
+                    updateNotification("iPhone থেকে সংযোগ বিচ্ছিন্ন — নিরাপত্তার জন্য ক্যামেরা বন্ধ হচ্ছে")
+                    stopSession(); return
+                }
                 val sid = prefs.getString("session_id", null)
                 val token = prefs.getString("device_token", null)
                 if (!sid.isNullOrBlank() && !token.isNullOrBlank()) worker.execute {
@@ -127,6 +133,7 @@ class CameraSessionService : Service() {
                             .put("role", "device").put("token", token).put("after_id", cursor))
                         val signals = result.optJSONArray("signals")
                         if (signals != null) for (i in 0 until signals.length()) {
+                            lastControllerSignalAt = System.currentTimeMillis()
                             val item = signals.getJSONObject(i)
                             cursor = maxOf(cursor, item.optLong("id"))
                             prefs.edit().putLong("signal_cursor", cursor).apply()
