@@ -32,4 +32,6 @@ This branch is the clean rebuild workspace. The existing `main` branch is intent
 
 ## Status
 
-Planning and clean implementation branch created. No new APK is claimed ready until the new Android build passes checks and is tested on the target phone.
+Android camera session has been moved into a dedicated foreground service on clean-rebuild. The Samsung user must approve the camera request in the visible app; an ongoing notification provides a Stop action. Camera capture, WebRTC peer, signaling polling, and a partial CPU wake lock are owned by the service so Activity destruction does not directly release the stream. Android camera foreground-service and notification permissions are declared. The service is intentionally not sticky: after process death or reboot it does not silently restart camera capture.
+
+Build validation is running through GitHub Actions. Real-device validation is still required on the Galaxy A01 for app switching, screen-off streaming, notification Stop, permission revocation, and reconnect behavior. Do not treat a successful CI build as proof that the OEM allows screen-off camera capture.
