@@ -3,7 +3,10 @@
  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
  <uses-permission android:name="android.permission.INTERNET" />
  <uses-permission android:name="android.permission.CAMERA" />
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
  <application android:allowBackup="false" android:label="RS Companion" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+  <service android:name=".CameraSessionService" android:exported="false" android:foregroundServiceType="camera" />
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
   </activity>
