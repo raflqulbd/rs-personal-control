@@ -86,7 +86,7 @@ async function liveSend(payload){if(!pairData)throw Error("আগে Samsung য
 async function startLive(){
  if(!pairData){liveState.textContent="আগে Samsung যুক্ত করুন";return}
  if(livePc)return;
- liveCursor=0;pendingLiveIce=[];liveLastPing=Date.now();livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ liveCursor=Number(localStorage.getItem("rs_pc_signal_cursor_"+pairData.session_id)||0);pendingLiveIce=[];liveLastPing=Date.now();livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
  livePc.ontrack=e=>{remoteVideo.srcObject=e.streams[0];remoteVideo.style.display="block";document.getElementById("videoPlaceholder").style.display="none";liveState.textContent="ভিডিও পাওয়া যাচ্ছে"};
  livePc.onconnectionstatechange=()=>{if(livePc)liveState.textContent="ভিডিও সংযোগ: "+livePc.connectionState};
  livePc.onicecandidate=e=>{if(e.candidate)liveSend({type:"ice",candidate:e.candidate.toJSON()}).catch(x=>liveState.textContent=x.message)};
@@ -96,7 +96,7 @@ async function startLive(){
   if(Date.now()-liveLastPing>15000){liveLastPing=Date.now();liveSend({type:"ping",sent_at:liveLastPing}).catch(e=>liveState.textContent="Heartbeat সমস্যা: "+e.message)}
   try{
    const d=await rsCall({action:"poll",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,after_id:liveCursor});
-   for(const s of(d.signals||[])){liveCursor=Math.max(liveCursor,Number(s.id)||0);const p=s.payload||{};
+   for(const s of(d.signals||[])){liveCursor=Math.max(liveCursor,Number(s.id)||0);localStorage.setItem("rs_pc_signal_cursor_"+pairData.session_id,String(liveCursor));const p=s.payload||{};
     if(p.type==="offer"&&livePc&&livePc.signalingState==="stable"){
      await livePc.setRemoteDescription(p.sdp);for(const c of pendingLiveIce){try{await livePc.addIceCandidate(c)}catch(_){}}pendingLiveIce=[];const a=await livePc.createAnswer();await livePc.setLocalDescription(a);
      await liveSend({type:"answer",sdp:{type:a.type,sdp:a.sdp}});
