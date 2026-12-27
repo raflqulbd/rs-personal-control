@@ -2,10 +2,12 @@ package com.rstailors.personalcontrol
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.app.ActivityManager
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.ViewGroup
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -13,321 +15,385 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
-import org.webrtc.Camera1Enumerator
-import org.webrtc.CameraVideoCapturer
-import org.webrtc.DefaultVideoDecoderFactory
-import org.webrtc.DefaultVideoEncoderFactory
-import org.webrtc.EglBase
-import org.webrtc.IceCandidate
-import org.webrtc.MediaConstraints
-import org.webrtc.PeerConnection
-import org.webrtc.PeerConnectionFactory
-import org.webrtc.SdpObserver
-import org.webrtc.SessionDescription
-import org.webrtc.SurfaceTextureHelper
-import org.webrtc.VideoSource
-import org.webrtc.VideoTrack
+import org.webrtc.*
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
- private lateinit var status: TextView
- private lateinit var cameraState: TextView
- private lateinit var micState: TextView
- private lateinit var locationState: TextView
- private lateinit var codeState: TextView
- private lateinit var startCameraButton: Button
- private lateinit var stopCameraButton: Button
- private val worker = Executors.newSingleThreadExecutor()
- private val handler = Handler(Looper.getMainLooper())
- private val prefs by lazy { getSharedPreferences("rs_control", MODE_PRIVATE) }
- private val apiUrl = "https://xgvwsrvitzbpdzmoovda.supabase.co/functions/v1/rs-control-signal"
- private val publishableKey = "sb_publishable_qE8IKfUUUc8slit20lLL_Q_Vee_Qcvq"
- private var lastSignalId = 0L
- private var polling = false
- private var cameraRequested = false
- private var startAfterCameraPermission = false
- private var egl: EglBase? = null
- private var factory: PeerConnectionFactory? = null
- private var capturer: CameraVideoCapturer? = null
- private var textureHelper: SurfaceTextureHelper? = null
- private var videoSource: VideoSource? = null
- private var videoTrack: VideoTrack? = null
- private var peer: PeerConnection? = null
- private val pendingIce = mutableListOf<IceCandidate>()
- private fun recordCameraStage(stage: String) { prefs.edit().putString("last_camera_stage", stage).commit() }
+    private val prefs by lazy { getSharedPreferences("rs_companion_v1", MODE_PRIVATE) }
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val api = "https://xgvwsrvitzbpdzmoovda.supabase.co/functions/v1/rs-control-signal"
+    private val apiKey = "sb_publishable_qE8IKfUUUc8slit20lLL_Q_Vee_Qcvq"
+    private var status: TextView? = null
+    private var code: TextView? = null
+    private var start: Button? = null
+    private var stop: Button? = null
+    private var sessionId: String? = null
+    private var deviceToken: String? = null
+    private var cursor = 0L
+    private var polling = false
+    private var cameraRequested = false
+    private var egl: EglBase? = null
+    private var factory: PeerConnectionFactory? = null
+    private var capturer: CameraVideoCapturer? = null
+    private var texture: SurfaceTextureHelper? = null
+    private var source: VideoSource? = null
+    private var track: VideoTrack? = null
+    private var peer: PeerConnection? = null
+    private val stopping = AtomicBoolean(false)
+    private val pendingIce = mutableListOf<IceCandidate>()
+    private var diagnostic: TextView? = null
 
- private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-  refreshStates()
-  if (granted && startAfterCameraPermission) { startAfterCameraPermission = false; startCameraStream() }
-  else if (granted) status.text = "ক্যামেরার অনুমতি দেওয়া আছে। আপনি চাইলে iPhone-এর অনুরোধের পর Start Camera চাপুন।"
-  else { startAfterCameraPermission = false; status.text = "ক্যামেরার অনুমতি দেওয়া হয়নি। ভিডিও পাঠানো বন্ধ আছে।" }
- }
- private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshStates() }
+    private fun recordCameraStage(stage: String) {
+        prefs.edit().putString("last_camera_stage", stage).commit()
+    }
 
- override fun onCreate(savedInstanceState: Bundle?) {
-  super.onCreate(savedInstanceState)
-  installCrashRecorder()
-  val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(28,42,28,28); setBackgroundColor(0xFF0B1220.toInt()) }
-  fun text(value:String,size:Float,color:Int)=TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(0,10,0,10) }
-  fun button(value:String,action:()->Unit)=Button(this).apply { text=value; setOnClickListener{action()}; layoutParams=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{topMargin=7} }
-  root.addView(text("RS Companion",26f,0xFFFFFFFF.toInt()))
-  root.addView(text("Samsung Galaxy A01 · নিরাপদ সংযোগ",16f,0xFFB8C8DC.toInt()))
-  status=text("আপনার অনুমতি ও নিয়ন্ত্রণে সংযোগ হবে।",13f,0xFF8FC4FF.toInt()); root.addView(status)
-  cameraState=text("",14f,0xFFFFFFFF.toInt()); root.addView(cameraState)
-  micState=text("",14f,0xFFFFFFFF.toInt()); root.addView(micState)
-  locationState=text("",14f,0xFFFFFFFF.toInt()); root.addView(locationState)
-  root.addView(text("iPhone-এ এই কোডটি লিখুন:",14f,0xFFFFFFFF.toInt()))
-  codeState=text("সংযোগ কোড তৈরি হচ্ছে…",25f,0xFF8DF0C2.toInt()); root.addView(codeState)
-  root.addView(button("নতুন সংযোগ কোড তৈরি করুন"){createPairingCode(true)})
-  root.addView(button("শুধু ক্যামেরার অনুমতি দিন"){cameraPermission.launch(Manifest.permission.CAMERA)})
-  root.addView(button("লোকেশনের অনুমতি দিন"){locationRequest.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))})
-  root.addView(button("অনুমতির অবস্থা আবার দেখুন"){refreshStates()})
-  startCameraButton=button("ক্যামেরা চালু করে iPhone-এ পাঠান"){requestCameraStart()}
-  startCameraButton.isEnabled=false
-  root.addView(startCameraButton)
-  stopCameraButton=button("ক্যামেরা বন্ধ করুন"){stopCameraStream("আপনি ক্যামেরা বন্ধ করেছেন।")}
-  stopCameraButton.isEnabled=false
-  root.addView(stopCameraButton)
-  root.addView(text("নিরাপত্তা: iPhone থেকে অনুরোধ এলেও আপনার এই বাটনে চাপ ও Android ক্যামেরা অনুমতি ছাড়া ক্যামেরা চালু হবে না। চালু থাকলে এই অ্যাপ খোলা রাখুন।",12f,0xFFF2D9A2.toInt()))
-  setContentView(root); refreshStates()
-  prefs.getString("last_java_crash", null)?.let { crash ->
-   status.text = "আগেরবারের ত্রুটি: " + crash.take(500)
-  }
-  prefs.getString("last_camera_stage", null)?.let { stage ->
-   status.text = "আগেরবার ক্যামেরা চালুর সময় অ্যাপ বন্ধ হয়েছিল। শেষ ধাপ: $stage"
-  }
-  val savedSession=prefs.getString("session_id",null)
-  val savedToken=prefs.getString("device_token",null)
-  if(savedSession!=null && savedToken!=null){
-   codeState.text="আগের সংযোগ সংরক্ষিত"
-   status.text="আগের iPhone সংযোগ পুনরায় চালু হচ্ছে…"
-   startPolling()
-  } else createPairingCode()
-  prefs.getString("last_camera_stage", null)?.let { stage ->
-   status.text = "আগেরবার ক্যামেরা চালুর সময় অ্যাপ বন্ধ হয়েছিল। শেষ ধাপ: $stage"
-  }
- }
- private fun installCrashRecorder() {
-  val previous = Thread.getDefaultUncaughtExceptionHandler()
-  Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-   val details = buildString {
-    append(error.javaClass.name)
-    append(": ")
-    append(error.message ?: "no message")
-    append("\\nThread: ")
-    append(thread.name)
-    append("\\n")
-    append(android.util.Log.getStackTraceString(error))
-   }
-   getSharedPreferences("rs_control", MODE_PRIVATE).edit()
-    .putString("last_java_crash", details.take(4000))
-    .apply()
-   previous?.uncaughtException(thread, error)
-  }
- }
- private fun granted(permission:String)=ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED
- private fun refreshStates(){
-  cameraState.text="ক্যামেরা: "+if(granted(Manifest.permission.CAMERA))"অনুমতি দেওয়া আছে" else "অনুমতি দেওয়া হয়নি"
-  micState.text="মাইক্রোফোন: "+if(granted(Manifest.permission.RECORD_AUDIO))"অনুমতি দেওয়া আছে" else "অনুমতি দেওয়া হয়নি"
-  val loc=granted(Manifest.permission.ACCESS_FINE_LOCATION)||granted(Manifest.permission.ACCESS_COARSE_LOCATION)
-  locationState.text="লোকেশন: "+if(loc)"অনুমতি দেওয়া আছে" else "অনুমতি দেওয়া হয়নি"
- }
- private fun post(body:JSONObject):JSONObject{
-  val c=URL(apiUrl).openConnection() as HttpURLConnection
-  c.requestMethod="POST"; c.connectTimeout=15000; c.readTimeout=15000; c.doOutput=true
-  c.setRequestProperty("apikey",publishableKey); c.setRequestProperty("Content-Type","application/json")
-  c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
-  val stream=if(c.responseCode in 200..299)c.inputStream else c.errorStream
-  val response=stream.bufferedReader().use{it.readText()}; c.disconnect()
-  val j=JSONObject(response); if(j.has("error"))throw IllegalStateException(j.getString("error")); return j
- }
- private fun createPairingCode(forceNew:Boolean=false){
-  if(forceNew){
-   polling=false
-   handler.removeCallbacksAndMessages(null)
-   prefs.edit().remove("session_id").remove("device_token").apply()
-  }
-  status.text="নিরাপদ সংযোগ কোড তৈরি করা হচ্ছে…"
-  worker.execute{
-   try{
-    val r=post(JSONObject().put("action","create-device"))
-    prefs.edit().putString("session_id",r.getString("session_id")).putString("device_token",r.getString("device_token")).apply()
-    lastSignalId=0L
-    runOnUiThread{codeState.text=r.getString("pairing_code");status.text="কোড তৈরি হয়েছে। iPhone-এ ৩ মিনিটের মধ্যে লিখুন।"}
-    startPolling()
-   }catch(e:Exception){runOnUiThread{status.text="কোড তৈরি হয়নি: ${e.message ?: "নেটওয়ার্ক সমস্যা"}"}}
-  }
- }
- private fun startPolling(){
-  if(polling)return
-  polling=true
-  val task=object:Runnable{
-   override fun run(){
-    if(!polling)return
-    if(isFinishing){polling=false;return}
-    val session=prefs.getString("session_id",null); val token=prefs.getString("device_token",null)
-    if(session!=null&&token!=null)worker.execute{
-     try{
-      val r=post(JSONObject().put("action","poll").put("session_id",session).put("role","device").put("token",token).put("after_id",lastSignalId))
-      val signals=r.optJSONArray("signals")
-      if(signals!=null)for(i in 0 until signals.length()){
-       val s=signals.getJSONObject(i);lastSignalId=maxOf(lastSignalId,s.getLong("id"))
-       val payload=s.optJSONObject("payload") ?: continue
-       when(payload.optString("type")){
-        "ping" -> { sendSignal(JSONObject().put("type","pong").put("message","Samsung Galaxy A01 connected")); runOnUiThread{status.text="iPhone-এর সঙ্গে সংযোগ পরীক্ষা সফল হয়েছে।"} }
-        "camera_request" -> runOnUiThread{
-         cameraRequested=true
-         startCameraButton.isEnabled=true
-         status.text="iPhone ক্যামেরা দেখতে চায়। আপনি চাইলে নিচের বাটনে চাপুন।"
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val details = buildString {
+                append(error.javaClass.name); append(": "); append(error.message ?: "no message")
+                append("\nThread: "); append(thread.name); append("\n")
+                append(android.util.Log.getStackTraceString(error))
+            }
+            getSharedPreferences("rs_companion_v1", MODE_PRIVATE).edit()
+                .putString("last_java_crash", details.take(4000)).commit()
+            previous?.uncaughtException(thread, error)
         }
-        "answer" -> {
-         val sdp=payload.optJSONObject("sdp")
-         if(sdp!=null)runOnUiThread{setRemoteAnswer(sdp)}
+    }
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && cameraRequested) requestCamera()
+        else show(if (granted) "ক্যামেরার অনুমতি দেওয়া আছে। iPhone-এর অনুরোধ এলে চালু করুন।" else "ক্যামেরার অনুমতি দেওয়া হয়নি।")
+        refreshButtons()
+    }
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        installCrashRecorder()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(26, 34, 26, 28)
+            setBackgroundColor(0xFF0B1220.toInt())
         }
-        "ice" -> {
-         val c=payload.optJSONObject("candidate")
-         if(c!=null){
-          val candidate=IceCandidate(c.optString("sdpMid"),c.optInt("sdpMLineIndex"),c.optString("candidate"))
-          runOnUiThread{addRemoteIce(candidate)}
-         }
+        fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color); setPadding(0, 9, 0, 9)
         }
-       }
-      }
-     }catch(e:Exception){
-      val message=e.message ?: "অপেক্ষা করছে"
-      if(message.contains("Session expired or revoked",true)){
-       prefs.edit().remove("session_id").remove("device_token").apply()
-       polling=false
-       runOnUiThread{if(!isFinishing)createPairingCode()}
-      } else runOnUiThread{if(!isFinishing)status.text="সংযোগ পরীক্ষা: $message"}
-     }
+        fun action(value: String, fn: () -> Unit) = Button(this).apply {
+            text = value
+            setOnClickListener { fn() }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 7 }
+        }
+        root.addView(label("RS Companion", 26f, 0xFFFFFFFF.toInt()))
+        root.addView(label("Samsung Galaxy A01 · নিরাপদ সংযোগ", 15f, 0xFFB8C8DC.toInt()))
+        status = label("আপনার অনুমতি ছাড়া ক্যামেরা চালু হবে না।", 14f, 0xFF8FC4FF.toInt())
+        root.addView(status)
+        diagnostic = label("", 11f, 0xFFFFD18A.toInt())
+        root.addView(diagnostic)
+        root.addView(label("iPhone-এ এই কোডটি লিখুন:", 14f, 0xFFFFFFFF.toInt()))
+        code = label("সংযোগ হচ্ছে…", 25f, 0xFF8DF0C2.toInt())
+        root.addView(code)
+        root.addView(action("নতুন সংযোগ কোড তৈরি করুন") { createPairing(true) })
+        root.addView(action("ক্যামেরার অনুমতি দিন") { cameraPermission.launch(Manifest.permission.CAMERA) })
+        start = action("ক্যামেরা চালু করে iPhone-এ পাঠান") { requestCamera() }
+        root.addView(start)
+        stop = action("ক্যামেরা বন্ধ করুন") { stopForegroundCamera() }
+        root.addView(stop)
+        root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে স্থায়ী নোটিফিকেশন দেখা যাবে। ব্যাকগ্রাউন্ড সার্ভিস দিয়ে স্ক্রিন বন্ধ বা অন্য অ্যাপ ব্যবহারের সময়ও সেশন চালু রাখার চেষ্টা হবে; ফোনের সিস্টেম সীমাবদ্ধতা থাকতে পারে। বন্ধ করতে Stop চাপুন।", 12f, 0xFFF2D9A2.toInt()))
+        setContentView(root)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        cursor = prefs.getLong("signal_cursor", 0L)
+        val oldStage = prefs.getString("last_camera_stage", null)
+        val oldCrash = prefs.getString("last_java_crash", null)
+        diagnostic?.text = when {
+            !oldStage.isNullOrBlank() -> "আগের ক্যামেরা চালুর শেষ ধাপ: " + oldStage
+            !oldCrash.isNullOrBlank() -> "আগের অ্যাপ ত্রুটি: " + oldCrash.take(220)
+            else -> ""
+        }
+        sessionId = prefs.getString("session_id", null)
+        deviceToken = prefs.getString("device_token", null)
+        if (sessionId != null && deviceToken != null) {
+            code?.text = "আগের সংযোগ সংরক্ষিত"
+            show("আগের সংযোগ পুনরায় চালু হচ্ছে…")
+            if (!prefs.getBoolean("camera_session_active", false)) beginPolling() else show("ক্যামেরা সেশন ব্যাকগ্রাউন্ডে চালু আছে। নোটিফিকেশন থেকে বন্ধ করতে পারবেন।")
+        } else createPairing(false)
+        refreshButtons()
     }
-    handler.postDelayed(this,1500)
-   }
-  }
-  handler.post(task)
- }
- private fun sendSignal(payload:JSONObject){
-  val session=prefs.getString("session_id",null) ?: return
-  val token=prefs.getString("device_token",null) ?: return
-  post(JSONObject().put("action","send").put("session_id",session).put("role","device").put("token",token).put("payload",payload))
- }
- private fun requestCameraStart(){
-  if(!cameraRequested){status.text="আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।";return}
-  if(!granted(Manifest.permission.CAMERA)){startAfterCameraPermission=true;cameraPermission.launch(Manifest.permission.CAMERA);return}
-  startCameraStream()
- }
- private fun startCameraStream(){
-  if(peer!=null)return
-  recordCameraStage("ক্যামেরা সংযোগ শুরু")
-  startCameraButton.isEnabled=false
-  status.text="ক্যামেরা সংযোগ তৈরি হচ্ছে…"
-  try{
-   PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions())
-   recordCameraStage("EGL তৈরি")
-   egl=EglBase.create()
-   val e=egl!!
-   factory=PeerConnectionFactory.builder()
-    .setVideoEncoderFactory(DefaultVideoEncoderFactory(e.eglBaseContext,true,true))
-    .setVideoDecoderFactory(DefaultVideoDecoderFactory(e.eglBaseContext))
-    .createPeerConnectionFactory()
-   recordCameraStage("Camera1 ক্যামেরা তালিকা পড়া")
-   val enumerator=Camera1Enumerator(true) // Galaxy A01-এ Camera2 HAL ক্র্যাশ এড়াতে Camera1 ব্যবহার
-   val cameraName=enumerator.deviceNames.firstOrNull{enumerator.isFrontFacing(it)}
-    ?: enumerator.deviceNames.firstOrNull{enumerator.isBackFacing(it)}
-    ?: throw IllegalStateException("ক্যামেরা পাওয়া যায়নি")
-   recordCameraStage("ক্যামেরা capturer তৈরি")
-   capturer=enumerator.createCapturer(cameraName,null) as? CameraVideoCapturer
-    ?: throw IllegalStateException("ক্যামেরা চালু করা যায়নি")
-   recordCameraStage("Texture helper তৈরি")
-   textureHelper=SurfaceTextureHelper.create("RSCameraThread",e.eglBaseContext)
-   videoSource=factory!!.createVideoSource(false)
-   recordCameraStage("ক্যামেরা initialize")
-   capturer!!.initialize(textureHelper, this, videoSource!!.capturerObserver)
-   recordCameraStage("ক্যামেরা startCapture")
-   capturer!!.startCapture(640,480,15)
-   recordCameraStage("ভিডিও ট্র্যাক তৈরি")
-   videoTrack=factory!!.createVideoTrack("rs-camera-track",videoSource)
-   val config=PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()))
-   peer=factory!!.createPeerConnection(config,object:PeerConnection.Observer{
-    override fun onSignalingChange(state:PeerConnection.SignalingState) {}
-    override fun onIceConnectionChange(state:PeerConnection.IceConnectionState){runOnUiThread{status.text="ভিডিও সংযোগ: $state"}}
-    override fun onIceConnectionReceivingChange(receiving:Boolean) {}
-    override fun onIceGatheringChange(state:PeerConnection.IceGatheringState) {}
-    override fun onIceCandidate(candidate:IceCandidate){
-     worker.execute{try{sendSignal(JSONObject().put("type","ice").put("candidate",JSONObject().put("sdpMid",candidate.sdpMid).put("sdpMLineIndex",candidate.sdpMLineIndex).put("candidate",candidate.sdp)))}catch(e:Exception){runOnUiThread{status.text="ICE পাঠানো যায়নি: ${e.message}"}}}
+
+    private fun isCameraServiceRunning(): Boolean {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == CameraSessionService::class.java.name
+        }
     }
-    override fun onIceCandidatesRemoved(candidates:Array<IceCandidate>) {}
-    override fun onAddStream(stream:org.webrtc.MediaStream) {}
-    override fun onRemoveStream(stream:org.webrtc.MediaStream) {}
-    override fun onDataChannel(channel:org.webrtc.DataChannel) {}
-    override fun onRenegotiationNeeded() {}
-    override fun onAddTrack(receiver:org.webrtc.RtpReceiver, streams:Array<out org.webrtc.MediaStream>) {}
-   }) ?: throw IllegalStateException("ভিডিও পিয়ার তৈরি হয়নি")
-   peer!!.addTrack(videoTrack, listOf("rs-camera-stream"))
-   peer!!.createOffer(object:SdpObserver{
-    override fun onCreateSuccess(desc:SessionDescription){
-     peer?.setLocalDescription(object:SdpObserver{
-      override fun onCreateSuccess(d:SessionDescription){
-       worker.execute{try{sendSignal(JSONObject().put("type","offer").put("sdp",JSONObject().put("type",d.type.canonicalForm()).put("sdp",d.description)))}catch(e:Exception){runOnUiThread{status.text="Offer পাঠানো যায়নি: ${e.message}"}}}
-      }
-      override fun onSetSuccess(){ }
-      override fun onCreateFailure(error:String){runOnUiThread{status.text="SDP তৈরি হয়নি: $error"}}
-      override fun onSetFailure(error:String){runOnUiThread{status.text="SDP সেট হয়নি: $error"}}
-     },desc)
+
+    override fun onResume() {
+        super.onResume()
+        if (prefs.getBoolean("camera_session_active", false) && !isCameraServiceRunning()) {
+            prefs.edit().putBoolean("camera_session_active", false).apply()
+        }
+        if (!prefs.getBoolean("camera_session_active", false) && sessionId != null && deviceToken != null && !polling) {
+            beginPolling()
+        }
+        refreshButtons()
     }
-    override fun onSetSuccess(){}
-    override fun onCreateFailure(error:String){runOnUiThread{status.text="ভিডিও Offer তৈরি হয়নি: $error";stopCameraStream("ক্যামেরা চালু করা যায়নি।")}}
-    override fun onSetFailure(error:String){}
-   },MediaConstraints())
-   prefs.edit().remove("last_camera_stage").commit()
-   stopCameraButton.isEnabled=true
-   status.text="ক্যামেরা চালু। iPhone-এ ভিডিও সংযোগের অপেক্ষা…"
-  }catch(e:Throwable){
-   recordCameraStage("ত্রুটি: ${e.javaClass.simpleName}: ${e.message ?: "বিস্তারিত নেই"}")
-   stopCameraStream("ক্যামেরা চালু হয়নি: ${e.javaClass.simpleName}: ${e.message ?: "অজানা সমস্যা"}")
-  }
- }
- private fun setRemoteAnswer(sdp:JSONObject){
-  val type=if(sdp.optString("type")=="answer")SessionDescription.Type.ANSWER else return
-  val description=SessionDescription(type,sdp.optString("sdp"))
-  peer?.setRemoteDescription(object:SdpObserver{
-   override fun onSetSuccess(){
-    synchronized(pendingIce){pendingIce.forEach{peer?.addIceCandidate(it)};pendingIce.clear()}
-    runOnUiThread{status.text="iPhone-এর সঙ্গে ভিডিও সংযোগ স্থাপন হচ্ছে…"}
-   }
-   override fun onSetFailure(error:String){runOnUiThread{status.text="উত্তর গ্রহণ হয়নি: $error"}}
-   override fun onCreateSuccess(d:SessionDescription){}
-   override fun onCreateFailure(error:String){}
-  },description)
- }
- private fun addRemoteIce(candidate:IceCandidate){
-  val p=peer ?: return
-  if(p.remoteDescription==null)synchronized(pendingIce){pendingIce.add(candidate)} else p.addIceCandidate(candidate)
- }
- private fun stopCameraStream(message:String){
-  try{capturer?.stopCapture()}catch(_:Exception){}
-  try{capturer?.dispose()}catch(_:Exception){}
-  capturer=null
-  peer?.close();peer?.dispose();peer=null
-  videoTrack?.dispose();videoTrack=null
-  videoSource?.dispose();videoSource=null
-  textureHelper?.dispose();textureHelper=null
-  factory?.dispose();factory=null
-  egl?.release();egl=null
-  synchronized(pendingIce){pendingIce.clear()}
-  runOnUiThread{
-   stopCameraButton.isEnabled=false
-   startCameraButton.isEnabled=cameraRequested
-   status.text=message
-  }
- }
- override fun onDestroy(){
-  handler.removeCallbacksAndMessages(null)
-  stopCameraStream("অ্যাপ বন্ধ হয়েছে।")
-  worker.shutdown()
-  super.onDestroy()
- }
+
+    private fun show(message: String) { runOnUiThread { status?.text = message } }
+    private fun refreshButtons() {
+        runOnUiThread {
+            start?.isEnabled = cameraRequested && !prefs.getBoolean("camera_session_active", false)
+            stop?.isEnabled = prefs.getBoolean("camera_session_active", false)
+        }
+    }
+    private fun hasCamera() = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun request(body: JSONObject): JSONObject {
+        val c = URL(api).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.connectTimeout = 12000; c.readTimeout = 12000; c.doOutput = true
+        c.setRequestProperty("apikey", apiKey); c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val raw = stream.bufferedReader().use { it.readText() }; c.disconnect()
+        val result = JSONObject(raw)
+        if (result.has("error")) error(result.getString("error"))
+        return result
+    }
+
+    private fun createPairing(force: Boolean) {
+        if (force) {
+            polling = false
+            main.removeCallbacksAndMessages(null)
+            prefs.edit().remove("session_id").remove("device_token").apply()
+            sessionId = null; deviceToken = null; cursor = 0
+            prefs.edit().remove("signal_cursor").apply()
+        }
+        show("নিরাপদ সংযোগ তৈরি হচ্ছে…")
+        worker.execute {
+            try {
+                val result = request(JSONObject().put("action", "create-device"))
+                sessionId = result.getString("session_id")
+                deviceToken = result.getString("device_token")
+                prefs.edit().putString("session_id", sessionId).putString("device_token", deviceToken).apply()
+                cursor = 0
+                prefs.edit().putLong("signal_cursor", 0L).apply()
+                runOnUiThread { code?.text = result.getString("pairing_code"); show("কোড তৈরি হয়েছে। iPhone-এ লিখুন।") }
+                beginPolling()
+            } catch (e: Exception) { show("সংযোগ তৈরি হয়নি: ${e.message ?: "নেটওয়ার্ক সমস্যা"}") }
+        }
+    }
+
+    private fun beginPolling() {
+        if (polling) return
+        polling = true
+        val loop = object : Runnable {
+            override fun run() {
+                if (!polling || isFinishing) return
+                val sid = sessionId; val token = deviceToken
+                if (sid != null && token != null) worker.execute {
+                    try {
+                        val result = request(JSONObject().put("action", "poll").put("session_id", sid)
+                            .put("role", "device").put("token", token).put("after_id", cursor))
+                        val signals = result.optJSONArray("signals")
+                        if (signals != null) for (i in 0 until signals.length()) {
+                            val signal = signals.getJSONObject(i)
+                            cursor = maxOf(cursor, signal.optLong("id"))
+                            prefs.edit().putLong("signal_cursor", cursor).apply()
+                            val payload = signal.optJSONObject("payload") ?: continue
+                            when (payload.optString("type")) {
+                                "ping" -> send(JSONObject().put("type", "pong").put("message", "Samsung connected"))
+                                "camera_request" -> runOnUiThread {
+                                    cameraRequested = true
+                                    show("iPhone ক্যামেরা দেখতে চায়। আপনি চাইলে ক্যামেরা চালুর বাটনে চাপুন।")
+                                    refreshButtons()
+                                }
+                                "answer" -> payload.optJSONObject("sdp")?.let { answer -> runOnUiThread { setAnswer(answer) } }
+                                "ice" -> payload.optJSONObject("candidate")?.let { c ->
+                                    val candidate = IceCandidate(c.optString("sdpMid"), c.optInt("sdpMLineIndex"), c.optString("candidate"))
+                                    runOnUiThread { addRemoteIce(candidate) }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) { show("সংযোগ পরীক্ষা: ${e.message ?: "অপেক্ষা করছে"}") }
+                }
+                main.postDelayed(this, 1400)
+            }
+        }
+        main.post(loop)
+    }
+
+    private fun send(payload: JSONObject) {
+        val sid = sessionId ?: return
+        val token = deviceToken ?: return
+        request(JSONObject().put("action", "send").put("session_id", sid).put("role", "device").put("token", token).put("payload", payload))
+    }
+
+    private fun requestCamera() {
+        if (!cameraRequested) { show("আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।"); return }
+        if (!hasCamera()) { cameraPermission.launch(Manifest.permission.CAMERA); return }
+        cameraRequested = false
+        polling = false
+        main.removeCallbacksAndMessages(null)
+        prefs.edit().putBoolean("camera_session_active", true).apply()
+        val intent = android.content.Intent(this, CameraSessionService::class.java).setAction(CameraSessionService.ACTION_START)
+        try {
+            ContextCompat.startForegroundService(this, intent)
+            show("ক্যামেরা সেশন চালু হচ্ছে। নোটিফিকেশন থেকে যেকোনো সময় বন্ধ করতে পারবেন।")
+        } catch (e: Exception) {
+            prefs.edit().putBoolean("camera_session_active", false).apply()
+            show("ক্যামেরা সেশন চালু হয়নি: " + (e.message ?: "সিস্টেম সীমাবদ্ধতা"))
+        }
+        refreshButtons()
+    }
+
+    private fun stopForegroundCamera() {
+        val intent = android.content.Intent(this, CameraSessionService::class.java).setAction(CameraSessionService.ACTION_STOP)
+        startService(intent)
+        prefs.edit().putBoolean("camera_session_active", false).apply()
+        show("আপনি ক্যামেরা সেশন বন্ধ করেছেন।")
+        refreshButtons()
+        if (!polling) beginPolling()
+    }
+
+    private fun startCamera() {
+        if (peer != null || stopping.get()) return
+        cameraRequested = false
+        recordCameraStage("ক্যামেরা চালুর প্রস্তুতি")
+        show("ক্যামেরা প্রস্তুত করা হচ্ছে…")
+        refreshButtons()
+        try {
+            recordCameraStage("WebRTC initialize")
+            PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(this).createInitializationOptions())
+            recordCameraStage("EGL create")
+            egl = EglBase.create()
+            val context = egl!!.eglBaseContext
+            factory = PeerConnectionFactory.builder()
+                .setVideoEncoderFactory(DefaultVideoEncoderFactory(context, true, true))
+                .setVideoDecoderFactory(DefaultVideoDecoderFactory(context))
+                .createPeerConnectionFactory()
+            recordCameraStage("Camera1 camera list")
+            val enumerator = Camera1Enumerator(false)
+            val names = enumerator.deviceNames
+            val selected = names.firstOrNull { enumerator.isBackFacing(it) } ?: names.firstOrNull()
+                ?: error("ফোনে ক্যামেরা পাওয়া যায়নি")
+            recordCameraStage("Camera selected: " + selected)
+            capturer = enumerator.createCapturer(selected, null) as? CameraVideoCapturer
+                ?: error("ক্যামেরা প্রস্তুত করা যায়নি")
+            recordCameraStage("Capturer created")
+            texture = SurfaceTextureHelper.create("RSCompanionCamera", context)
+            source = factory!!.createVideoSource(false)
+            recordCameraStage("Camera initialize")
+            capturer!!.initialize(texture, this, source!!.capturerObserver)
+            recordCameraStage("Camera startCapture")
+            capturer!!.startCapture(640, 480, 15)
+            recordCameraStage("Video track create")
+            track = factory!!.createVideoTrack("rs-camera-track", source)
+            val config = PeerConnection.RTCConfiguration(listOf(
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+            ))
+            recordCameraStage("PeerConnection create")
+            peer = factory!!.createPeerConnection(config, object : PeerConnection.Observer {
+                override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+                override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) { show("ভিডিও সংযোগ: $state") }
+                override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+                override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
+                override fun onIceCandidate(candidate: IceCandidate) {
+                    worker.execute { try { send(JSONObject().put("type", "ice").put("candidate",
+                        JSONObject().put("sdpMid", candidate.sdpMid).put("sdpMLineIndex", candidate.sdpMLineIndex).put("candidate", candidate.sdp))) }
+                    catch (e: Exception) { show("নেটওয়ার্ক সমস্যা: ${e.message}") } }
+                }
+                override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) {}
+                override fun onAddStream(stream: MediaStream) {}
+                override fun onRemoveStream(stream: MediaStream) {}
+                override fun onDataChannel(channel: DataChannel) {}
+                override fun onRenegotiationNeeded() {}
+                override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
+            }) ?: error("ভিডিও সংযোগ তৈরি হয়নি")
+            recordCameraStage("Video track add")
+            peer!!.addTrack(track, listOf("rs-camera-stream"))
+            recordCameraStage("Create WebRTC offer")
+            peer!!.createOffer(object : SdpObserver {
+                override fun onCreateSuccess(description: SessionDescription) {
+                    peer?.setLocalDescription(object : SdpObserver {
+                        override fun onSetSuccess() {
+                            recordCameraStage("Local SDP set; sending offer")
+                            worker.execute { try { send(JSONObject().put("type", "offer").put("sdp",
+                                JSONObject().put("type", description.type.canonicalForm()).put("sdp", description.description)))
+                                prefs.edit().remove("last_camera_stage").apply()
+                            } catch (e: Exception) {
+                                recordCameraStage("Offer send failed: " + e.message)
+                                show("ভিডিও অনুরোধ পাঠানো যায়নি: " + e.message)
+                            } }
+                        }
+                        override fun onSetFailure(error: String) { show("ভিডিও সেট করা যায়নি: $error") }
+                        override fun onCreateSuccess(d: SessionDescription) {}
+                        override fun onCreateFailure(error: String) { show("ভিডিও তৈরি হয়নি: $error") }
+                    }, description)
+                }
+                override fun onSetSuccess() {}
+                override fun onCreateFailure(error: String) { show("ভিডিও Offer তৈরি হয়নি: $error") }
+                override fun onSetFailure(error: String) { show("ভিডিও Offer সেট হয়নি: $error") }
+            }, MediaConstraints())
+            show("ক্যামেরা চালু হয়েছে। iPhone-এ ভিডিও সংযোগের অপেক্ষা…")
+            refreshButtons()
+        } catch (e: Throwable) {
+            recordCameraStage("Startup error: " + e.javaClass.simpleName + ": " + (e.message ?: "অজানা সমস্যা"))
+            stopCamera("ক্যামেরা চালু হয়নি: " + e.javaClass.simpleName + ": " + (e.message ?: "অজানা সমস্যা"))
+        }
+    }
+
+    private fun addRemoteIce(candidate: IceCandidate) {
+        val current = peer ?: return
+        if (current.remoteDescription == null) {
+            synchronized(pendingIce) { pendingIce.add(candidate) }
+        } else current.addIceCandidate(candidate)
+    }
+
+    private fun setAnswer(sdp: JSONObject) {
+        if (sdp.optString("type") != "answer") return
+        peer?.setRemoteDescription(object : SdpObserver {
+            override fun onSetSuccess() {
+                synchronized(pendingIce) {
+                    pendingIce.forEach { peer?.addIceCandidate(it) }
+                    pendingIce.clear()
+                }
+                show("iPhone-এর সঙ্গে ভিডিও সংযোগ স্থাপন হচ্ছে…")
+            }
+            override fun onSetFailure(error: String) { show("iPhone-এর উত্তর গ্রহণ হয়নি: $error") }
+            override fun onCreateSuccess(d: SessionDescription) {}
+            override fun onCreateFailure(error: String) {}
+        }, SessionDescription(SessionDescription.Type.ANSWER, sdp.optString("sdp")))
+    }
+
+    private fun stopCamera(message: String) {
+        try { capturer?.stopCapture() } catch (_: Exception) {}
+        try { capturer?.dispose() } catch (_: Exception) {}
+        capturer = null
+        peer?.close(); peer?.dispose(); peer = null
+        track?.dispose(); track = null
+        source?.dispose(); source = null
+        texture?.dispose(); texture = null
+        factory?.dispose(); factory = null
+        egl?.release(); egl = null
+        synchronized(pendingIce) { pendingIce.clear() }
+        show(message)
+        refreshButtons()
+    }
+
+    override fun onDestroy() {
+        polling = false
+        main.removeCallbacksAndMessages(null)
+        stopCamera("অ্যাপ বন্ধ হয়েছে।")
+        status = null; code = null; start = null; stop = null
+        worker.shutdown()
+        super.onDestroy()
+    }
 }
