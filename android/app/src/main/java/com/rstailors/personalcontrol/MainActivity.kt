@@ -3,6 +3,7 @@ package com.rstailors.personalcontrol
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -69,6 +70,9 @@ class MainActivity : ComponentActivity() {
         refreshButtons()
     }
 
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashRecorder()
@@ -102,6 +106,10 @@ class MainActivity : ComponentActivity() {
         root.addView(stop)
         root.addView(label("নিরাপত্তা: iPhone অনুরোধ পাঠালেও Samsung ফোনে এই বাটনে চাপ না দিলে ক্যামেরা চালু হবে না। ক্যামেরা চালু থাকলে স্থায়ী নোটিফিকেশন দেখা যাবে। স্ক্রিন বন্ধ বা অন্য অ্যাপ ব্যবহার করলেও সেশন চলবে; বন্ধ করতে Stop চাপুন।", 12f, 0xFFF2D9A2.toInt()))
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         cursor = prefs.getLong("signal_cursor", 0L)
         val oldStage = prefs.getString("last_camera_stage", null)
         val oldCrash = prefs.getString("last_java_crash", null)
