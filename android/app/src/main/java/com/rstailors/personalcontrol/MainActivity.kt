@@ -126,6 +126,8 @@ class MainActivity : ComponentActivity() {
             show("আগের সংযোগ পুনরায় চালু হচ্ছে…")
             if (!prefs.getBoolean("camera_session_active", false)) beginPolling() else show("ক্যামেরা সেশন ব্যাকগ্রাউন্ডে চালু আছে। নোটিফিকেশন থেকে বন্ধ করতে পারবেন।")
         } else createPairing(false)
+        cameraRequested = prefs.getBoolean("camera_request_pending", false)
+        if (cameraRequested) show("iPhone-এর ক্যামেরা অনুরোধ অপেক্ষা করছে। চালু করতে নিচের বাটনে চাপ দিন।")
         refreshButtons()
     }
 
@@ -150,7 +152,7 @@ class MainActivity : ComponentActivity() {
     private fun show(message: String) { runOnUiThread { status?.text = message } }
     private fun refreshButtons() {
         runOnUiThread {
-            start?.isEnabled = cameraRequested && !prefs.getBoolean("camera_session_active", false)
+            start?.isEnabled = (cameraRequested || prefs.getBoolean("camera_request_pending", false)) && !prefs.getBoolean("camera_session_active", false)
             stop?.isEnabled = prefs.getBoolean("camera_session_active", false)
         }
     }
@@ -212,7 +214,8 @@ class MainActivity : ComponentActivity() {
                                 "ping" -> send(JSONObject().put("type", "pong").put("message", "Samsung connected"))
                                 "camera_request" -> runOnUiThread {
                                     cameraRequested = true
-                                    show("iPhone ক্যামেরা দেখতে চায়। আপনি চাইলে ক্যামেরা চালুর বাটনে চাপুন।")
+                                    prefs.edit().putBoolean("camera_request_pending", true).commit()
+                                    show("iPhone থেকে ক্যামেরা অনুরোধ এসেছে। Samsung-এ ক্যামেরা চালুর বাটনে চাপ দিন।")
                                     refreshButtons()
                                 }
                                 "answer" -> payload.optJSONObject("sdp")?.let { answer -> runOnUiThread { setAnswer(answer) } }
@@ -237,9 +240,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestCamera() {
-        if (!cameraRequested) { show("আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে।"); return }
+        if (!cameraRequested && !prefs.getBoolean("camera_request_pending", false)) { show("আগে iPhone থেকে ক্যামেরা দেখার অনুরোধ আসতে হবে। iPhone-এ “ক্যামেরা দেখতে চাই” চাপুন।"); return }
         if (!hasCamera()) { cameraPermission.launch(Manifest.permission.CAMERA); return }
         cameraRequested = false
+        prefs.edit().putBoolean("camera_request_pending", false).commit()
         polling = false
         main.removeCallbacksAndMessages(null)
         prefs.edit().putBoolean("camera_session_active", true).apply()
