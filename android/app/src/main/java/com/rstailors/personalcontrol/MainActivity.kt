@@ -66,8 +66,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && cameraRequested) requestCamera()
-        else show(if (granted) "ক্যামেরার অনুমতি দেওয়া আছে। iPhone-এর অনুরোধ এলে চালু করুন।" else "ক্যামেরার অনুমতি দেওয়া হয়নি।")
+        if (granted) {
+            // Do not launch a camera foreground service directly from the permission
+            // result callback. Keep the Activity visible and require an explicit tap
+            // on the Samsung-side start button after permission is granted.
+            show(if (cameraRequested || prefs.getBoolean("camera_request_pending", false))
+                "ক্যামেরার অনুমতি দেওয়া হয়েছে। এখন Samsung-এর ‘ক্যামেরা চালু করে iPhone-এ পাঠান’ বাটনে চাপ দিন।"
+                else "ক্যামেরার অনুমতি দেওয়া আছে। iPhone-এর অনুরোধ এলে চালু করুন।")
+        } else show("ক্যামেরার অনুমতি দেওয়া হয়নি।")
         refreshButtons()
     }
 
