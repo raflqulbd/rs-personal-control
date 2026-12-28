@@ -131,10 +131,8 @@ class CameraSessionService : Service() {
                 if (ContextCompat.checkSelfPermission(this@CameraSessionService, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                     stopSession(); return
                 }
-                if (System.currentTimeMillis() - lastControllerSignalAt > 60_000L) {
-                    updateNotification("iPhone থেকে সংযোগ বিচ্ছিন্ন — নিরাপত্তার জন্য ক্যামেরা বন্ধ হচ্ছে")
-                    stopSession(); return
-                }
+                // Keep the approved camera session alive while the iPhone controller is
+                // temporarily closed. A later camera_request creates a fresh WebRTC peer.
                 val sid = prefs.getString("session_id", null)
                 val token = prefs.getString("device_token", null)
                 if (!sid.isNullOrBlank() && !token.isNullOrBlank()) worker.execute {
@@ -150,6 +148,7 @@ class CameraSessionService : Service() {
                             val payload = item.optJSONObject("payload") ?: continue
                             when (payload.optString("type")) {
                                 "ping" -> send(JSONObject().put("type", "pong").put("message", "Samsung connected"))
+                                "camera_request" -> main.post { restartPeerForController() }
                                 "answer" -> payload.optJSONObject("sdp")?.let { answer -> main.post { setAnswer(answer) } }
                                 "ice" -> payload.optJSONObject("candidate")?.let { obj ->
                                     val candidate = IceCandidate(obj.optString("sdpMid"), obj.optInt("sdpMLineIndex"), obj.optString("candidate"))
@@ -226,6 +225,77 @@ class CameraSessionService : Service() {
             stopSession()
         }
     }
+    // Recreate only the WebRTC peer when the iPhone opens the controller again.
+    // Keep the already-approved camera capture and foreground notification running.
+    private fun restartPeerForController() {
+        val videoTrack = track ?: return
+        try {
+            peer?.close()
+            peer?.dispose()
+            peer = null
+            synchronized(pendingIce) { pendingIce.clear() }
+            val config = PeerConnection.RTCConfiguration(listOf(
+                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()))
+            peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
+                override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+                override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                    updateNotification("ভিডিও সংযোগ: $state")
+                }
+                override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+                override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
+                override fun onIceCandidate(candidate: IceCandidate) {
+                    worker.execute {
+                        try {
+                            send(JSONObject().put("type", "ice").put("candidate",
+                                JSONObject().put("sdpMid", candidate.sdpMid)
+                                    .put("sdpMLineIndex", candidate.sdpMLineIndex)
+                                    .put("candidate", candidate.sdp)))
+                        } catch (_: Exception) {}
+                    }
+                }
+                override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) {}
+                override fun onAddStream(stream: MediaStream) {}
+                override fun onRemoveStream(stream: MediaStream) {}
+                override fun onDataChannel(channel: DataChannel) {}
+                override fun onRenegotiationNeeded() {}
+                override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {}
+            }) ?: error("নতুন ভিডিও সংযোগ তৈরি হয়নি")
+            peer!!.addTrack(videoTrack, listOf("rs-camera-stream"))
+            peer!!.createOffer(object : SdpObserver {
+                override fun onCreateSuccess(description: SessionDescription) {
+                    peer?.setLocalDescription(object : SdpObserver {
+                        override fun onSetSuccess() {
+                            worker.execute {
+                                try {
+                                    send(JSONObject().put("type", "offer").put("sdp",
+                                        JSONObject().put("type", description.type.canonicalForm())
+                                            .put("sdp", description.description)))
+                                    updateNotification("iPhone পুনরায় সংযোগের অপেক্ষা")
+                                } catch (_: Exception) {
+                                    updateNotification("পুনরায় সংযোগ পাঠানো যায়নি")
+                                }
+                            }
+                        }
+                        override fun onSetFailure(error: String) {
+                            updateNotification("নতুন ভিডিও সংযোগ সেট করা যায়নি")
+                        }
+                        override fun onCreateSuccess(d: SessionDescription) {}
+                        override fun onCreateFailure(error: String) {
+                            updateNotification("নতুন ভিডিও অফার তৈরি হয়নি")
+                        }
+                    }, description)
+                }
+                override fun onSetSuccess() {}
+                override fun onCreateFailure(error: String) {
+                    updateNotification("পুনরায় ভিডিও সংযোগ ব্যর্থ")
+                }
+                override fun onSetFailure(error: String) {}
+            }, MediaConstraints())
+        } catch (_: Throwable) {
+            updateNotification("পুনরায় সংযোগ হয়নি — ক্যামেরা সেশন চালু আছে")
+        }
+    }
+
     private fun addRemoteIce(candidate: IceCandidate) {
         val current = peer ?: return
         if (current.remoteDescription == null) synchronized(pendingIce) { pendingIce.add(candidate) }
