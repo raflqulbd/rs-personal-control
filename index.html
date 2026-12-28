@@ -30,7 +30,7 @@ main{max-width:720px;margin:auto}.top{display:flex;align-items:center;justify-co
 <section class="wide"><div class="row"><div><strong>🔐 গোপনীয়তা ও নিরাপত্তা</strong><small>অনুমতি, অ্যাপ অ্যাক্সেস ও নিরাপত্তা পরীক্ষা</small></div><button class="action" data-info="privacy">বিস্তারিত</button></div><div class="detail" id="detail-privacy"></div></section>
 <section class="wide"><div class="row"><div><strong>⚙️ iPhone Settings</strong><small>সেটিংস অ্যাপে গিয়ে পরিবর্তন করুন</small></div><button class="action" data-info="settings">কীভাবে যাবেন</button></div><div class="detail" id="detail-settings"></div></section>
 <section class="wide" id="pairCard"><strong style="font-size:13px">📱 Samsung Galaxy A01 সংযোগ</strong><p style="margin:8px 0 12px">Samsung ফোনের RS Companion অ্যাপে দেখানো ১২ অক্ষরের কোড এখানে লিখুন। কোড ৩ মিনিটের মধ্যে ব্যবহার করতে হবে।</p><input id="pairCode" inputmode="text" maxlength="12" autocomplete="one-time-code" placeholder="১২ অক্ষরের সংযোগ কোড" style="width:100%;padding:13px;border-radius:11px;border:1px solid #3a587b;background:#0b1220;color:#fff;font-size:17px;letter-spacing:2px;text-transform:uppercase"><button class="action" id="pairBtn" style="width:100%;margin-top:10px">নিরাপদে সংযুক্ত করুন</button><button class="action" id="testBtn" style="width:100%;margin-top:8px" disabled>সংযোগ পরীক্ষা করুন</button><div class="log" id="pairStatus" aria-live="polite">প্রথমে Samsung ফোনে অ্যাপটি খোলা রাখুন।</div></section>
-<section class="wide" id="liveCard" style="padding:16px"><strong style="font-size:16px">🎥 Samsung লাইভ ক্যামেরা</strong><div id="liveState" style="font-size:12px;color:var(--muted);margin:8px 0">ভিডিও সংযোগ শুরু হয়নি</div><div style="width:100%;aspect-ratio:4/3;background:#05080d;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;overflow:hidden"><video id="remoteVideo" autoplay playsinline style="width:100%;height:100%;object-fit:contain;display:none;background:#05080d"></video><span id="videoPlaceholder" style="color:#8292a9;font-size:13px;text-align:center;padding:20px">Samsung ক্যামেরা চালু হলে<br>এখানে লাইভ ভিডিও দেখা যাবে</span></div><div class="grid" style="margin-top:12px"><button class="action" id="startLiveBtn">ক্যামেরা দেখতে চাই</button><button class="action" id="stopLiveBtn" disabled>ভিডিও বন্ধ করুন</button></div><p style="margin-top:10px">ভিডিও দেখতে চাই চাপলে Samsung ফোনে অনুরোধ যাবে। Samsung-এ আপনি নিজে ক্যামেরা চালু করলে ভিডিও এখানে দেখা যাবে।</p></section>
+<section class="wide" id="liveCard" style="padding:16px"><strong style="font-size:16px">🎥 Samsung লাইভ ক্যামেরা</strong><div id="liveState" style="font-size:12px;color:var(--muted);margin:8px 0">ভিডিও সংযোগ শুরু হয়নি</div><div style="width:100%;aspect-ratio:4/3;background:#05080d;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;overflow:hidden"><video id="remoteVideo" autoplay playsinline style="width:100%;height:100%;object-fit:contain;display:none;background:#05080d"></video><span id="videoPlaceholder" style="color:#8292a9;font-size:13px;text-align:center;padding:20px">Samsung ক্যামেরা চালু হলে<br>এখানে লাইভ ভিডিও দেখা যাবে</span></div><div class="grid" style="margin-top:12px"><button class="action" id="startLiveBtn">লাইভ ক্যামেরা চালু / আবার যুক্ত</button><button class="action" id="stopLiveBtn" disabled>শুধু ভিডিও দেখা বন্ধ</button></div><button class="action" id="stopCameraBtn" style="width:100%;margin-top:8px" disabled>Samsung ক্যামেরা বন্ধ করুন</button><p style="margin-top:10px">প্রথমবার Samsung-এ ক্যামেরার অনুমতি দিয়ে চালু করুন। এরপর iPhone থেকে আবার লাইভ যুক্ত হতে পারবেন। শুধু ভিডিও দেখা বন্ধ করলে Samsung-এর ক্যামেরা সেশন চলবে; “Samsung ক্যামেরা বন্ধ করুন” চাপলে ক্যামেরা বন্ধ হবে।</p></section>
 <div class="section">নির্দেশনা</div><section class="wide"><strong id="info-title" style="font-size:13px">একটি অপশন বেছে নিন</strong><p id="info-body" style="margin:8px 0 0">উপরের বাটনে চাপ দিলে এখানে ধাপে ধাপে নির্দেশনা দেখাবে।</p><div class="log" id="log" aria-live="polite">আপনার পছন্দের অপশন নির্বাচন করুন।</div></section>
 <div class="notice">গুরুত্বপূর্ণ: এই অ্যাপ iPhone-এর সিস্টেম অনুমতি নিজে থেকে চালু/বন্ধ করতে পারে না এবং অন্য ফোনের ক্যামেরা, মাইক্রোফোন বা লোকেশন নিয়ন্ত্রণ করে না। Samsung Galaxy A01-এর সঙ্গে বাস্তব সংযোগ করতে হলে সেই ফোনে আলাদা অনুমোদিত companion app/service লাগবে।</div>
 <footer class="footer">RS Personal Control · iPhone Prototype</footer>
@@ -80,35 +80,71 @@ function savePair(p){pairData=p;localStorage.setItem("rs_pc_pair",JSON.stringify
 if(pairData&&pairData.session_id&&pairData.controller_token){testBtn.disabled=false;pairMsg("আগের সংযোগের তথ্য এই iPhone-এ সংরক্ষিত আছে।")}
 pairBtn.addEventListener("click",async()=>{const code=document.getElementById("pairCode").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)){pairMsg("১২ অক্ষরের সঠিক কোড লিখুন।");return}pairBtn.disabled=true;pairMsg("কোড যাচাই হচ্ছে…");try{const d=await rsCall({action:"claim-controller",pairing_code:code});savePair({session_id:d.session_id,controller_token:d.controller_token,role:"controller"})}catch(e){pairMsg("সংযোগ হয়নি: "+e.message)}finally{pairBtn.disabled=false}});
 
-let livePc=null,livePollTimer=null,liveCursor=0,pendingLiveIce=[],liveLastPing=0;
-const liveState=document.getElementById("liveState"),remoteVideo=document.getElementById("remoteVideo"),stopLiveBtn=document.getElementById("stopLiveBtn");
-async function liveSend(payload){if(!pairData)throw Error("আগে Samsung যুক্ত করুন");return rsCall({action:"send",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,payload})}
+let livePc=null,livePollTimer=null,liveCursor=0,pendingLiveIce=[],liveLastPing=0,livePolling=false;
+const liveState=document.getElementById("liveState"),remoteVideo=document.getElementById("remoteVideo"),stopLiveBtn=document.getElementById("stopLiveBtn"),stopCameraBtn=document.getElementById("stopCameraBtn"),startLiveBtn=document.getElementById("startLiveBtn");
+function setLiveButtons(active){stopLiveBtn.disabled=!active;stopCameraBtn.disabled=!pairData;startLiveBtn.disabled=active}
+async function pollLiveSignals(){
+ if(livePolling||!livePc)return;
+ livePolling=true;
+ try{
+  if(Date.now()-liveLastPing>12000){liveLastPing=Date.now();await liveSend({type:"ping",sent_at:liveLastPing}).catch(()=>{})}
+  const d=await rsCall({action:"poll",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,after_id:liveCursor});
+  for(const s of(d.signals||[])){
+   liveCursor=Math.max(liveCursor,Number(s.id)||0);
+   localStorage.setItem("rs_pc_signal_cursor_"+pairData.session_id,String(liveCursor));
+   const p=s.payload||{};
+   if(p.type==="offer"&&livePc&&livePc.signalingState==="stable"){
+    await livePc.setRemoteDescription(p.sdp);
+    for(const c of pendingLiveIce){try{await livePc.addIceCandidate(c)}catch(_){}}
+    pendingLiveIce=[];
+    const a=await livePc.createAnswer();await livePc.setLocalDescription(a);
+    await liveSend({type:"answer",sdp:{type:a.type,sdp:a.sdp}});
+   }else if(p.type==="ice"&&p.candidate&&livePc){
+    if(livePc.remoteDescription){try{await livePc.addIceCandidate(p.candidate)}catch(_){}}
+    else pendingLiveIce.push(p.candidate);
+   }else if(p.type==="camera_waiting")liveState.textContent="Samsung-এ প্রথমবার ক্যামেরা চালুর অনুমতি দিন।";
+  }
+ }catch(e){liveState.textContent="সংযোগ সমস্যা: "+e.message}
+ finally{livePolling=false}
+}
 async function startLive(){
  if(!pairData){liveState.textContent="আগে Samsung যুক্ত করুন";return}
  if(livePc)return;
- liveCursor=Number(localStorage.getItem("rs_pc_signal_cursor_"+pairData.session_id)||0);pendingLiveIce=[];liveLastPing=Date.now();livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
- livePc.ontrack=e=>{remoteVideo.srcObject=e.streams[0];remoteVideo.style.display="block";document.getElementById("videoPlaceholder").style.display="none";liveState.textContent="ভিডিও পাওয়া যাচ্ছে"};
- livePc.onconnectionstatechange=()=>{if(livePc)liveState.textContent="ভিডিও সংযোগ: "+livePc.connectionState};
- livePc.onicecandidate=e=>{if(e.candidate)liveSend({type:"ice",candidate:e.candidate.toJSON()}).catch(x=>liveState.textContent=x.message)};
- document.getElementById("startLiveBtn").disabled=true;stopLiveBtn.disabled=false;
- try{await liveSend({type:"camera_request",requested_at:Date.now()});liveState.textContent="Samsung-এ ক্যামেরা চালুর অনুমতি অপেক্ষা করছি…"}catch(e){liveState.textContent=e.message;stopLive();return}
- livePollTimer=setInterval(async()=>{
-  if(Date.now()-liveLastPing>15000){liveLastPing=Date.now();liveSend({type:"ping",sent_at:liveLastPing}).catch(e=>liveState.textContent="Heartbeat সমস্যা: "+e.message)}
-  try{
-   const d=await rsCall({action:"poll",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,after_id:liveCursor});
-   for(const s of(d.signals||[])){liveCursor=Math.max(liveCursor,Number(s.id)||0);localStorage.setItem("rs_pc_signal_cursor_"+pairData.session_id,String(liveCursor));const p=s.payload||{};
-    if(p.type==="offer"&&livePc&&livePc.signalingState==="stable"){
-     await livePc.setRemoteDescription(p.sdp);for(const c of pendingLiveIce){try{await livePc.addIceCandidate(c)}catch(_){}}pendingLiveIce=[];const a=await livePc.createAnswer();await livePc.setLocalDescription(a);
-     await liveSend({type:"answer",sdp:{type:a.type,sdp:a.sdp}});
-    }else if(p.type==="ice"&&p.candidate&&livePc){if(livePc.remoteDescription){try{await livePc.addIceCandidate(p.candidate)}catch(_){}}else{pendingLiveIce.push(p.candidate)}}
-    else if(p.type==="camera_waiting")liveState.textContent="Samsung-এ Start Camera চাপুন";
-   }
-  }catch(e){liveState.textContent="সংযোগ সমস্যা: "+e.message}
- },1200);
+ liveCursor=Number(localStorage.getItem("rs_pc_signal_cursor_"+pairData.session_id)||0);
+ pendingLiveIce=[];liveLastPing=Date.now();
+ livePc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ const pc=livePc;
+ pc.ontrack=e=>{if(livePc!==pc)return;remoteVideo.srcObject=e.streams[0];remoteVideo.style.display="block";document.getElementById("videoPlaceholder").style.display="none";liveState.textContent="ভিডিও পাওয়া যাচ্ছে";};
+ pc.onconnectionstatechange=()=>{if(livePc===pc){liveState.textContent="ভিডিও সংযোগ: "+pc.connectionState;if(pc.connectionState==="failed"||pc.connectionState==="disconnected")liveState.textContent="সংযোগ বিচ্ছিন্ন — আবার যুক্ত করার চেষ্টা করুন";}};
+ pc.onicecandidate=e=>{if(e.candidate&&livePc===pc)liveSend({type:"ice",candidate:e.candidate.toJSON()}).catch(x=>liveState.textContent=x.message)};
+ setLiveButtons(true);
+ liveState.textContent="Samsung-এর সঙ্গে নিরাপদ ভিডিও সংযোগ তৈরি হচ্ছে…";
+ try{
+  await liveSend({type:"camera_request",requested_at:Date.now()});
+  await pollLiveSignals();
+  livePollTimer=setInterval(pollLiveSignals,900);
+ }catch(e){liveState.textContent="সংযোগ শুরু হয়নি: "+e.message;stopViewing()}
 }
-function stopLive(){if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;if(livePc&&pairData){liveSend({type:"stop_camera"}).catch(()=>{});}if(livePc){livePc.close();livePc=null}pendingLiveIce=[];remoteVideo.srcObject=null;remoteVideo.style.display="none";document.getElementById("videoPlaceholder").style.display="block";stopLiveBtn.disabled=true;document.getElementById("startLiveBtn").disabled=false;liveState.textContent="ভিডিও বন্ধের নির্দেশ পাঠানো হয়েছে"}
-document.getElementById("startLiveBtn").addEventListener("click",startLive);
-stopLiveBtn.addEventListener("click",stopLive);
+function stopViewing(){
+ if(livePollTimer)clearInterval(livePollTimer);livePollTimer=null;
+ if(livePc){livePc.ontrack=null;livePc.onicecandidate=null;livePc.close();livePc=null}
+ pendingLiveIce=[];remoteVideo.srcObject=null;remoteVideo.style.display="none";
+ document.getElementById("videoPlaceholder").style.display="block";
+ setLiveButtons(false);liveState.textContent="শুধু iPhone-এর ভিডিও দেখা বন্ধ হয়েছে। Samsung ক্যামেরা সেশন বন্ধ করা হয়নি。";
+}
+async function stopSamsungCamera(){
+ if(!pairData){liveState.textContent="আগে Samsung যুক্ত করুন";return}
+ stopCameraBtn.disabled=true;liveState.textContent="Samsung-এ ক্যামেরা বন্ধের নির্দেশ পাঠানো হচ্ছে…";
+ try{await liveSend({type:"stop_camera"});stopViewing();liveState.textContent="Samsung ক্যামেরা বন্ধের নির্দেশ পাঠানো হয়েছে।"}
+ catch(e){liveState.textContent="বন্ধের নির্দেশ পাঠানো যায়নি: "+e.message}
+ finally{stopCameraBtn.disabled=false}
+}
+startLiveBtn.addEventListener("click",startLive);
+stopLiveBtn.addEventListener("click",stopViewing);
+stopCameraBtn.addEventListener("click",stopSamsungCamera);
+if(pairData&&pairData.session_id&&pairData.controller_token)stopCameraBtn.disabled=false;
+window.addEventListener("pagehide",stopViewing);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopViewing()});
 
 testBtn.addEventListener("click",async()=>{if(!pairData){pairMsg("আগে Samsung-এর কোড দিয়ে সংযুক্ত করুন।");return}testBtn.disabled=true;pairMsg("Samsung ফোনের উত্তর অপেক্ষা করছি…");try{await rsCall({action:"send",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,payload:{type:"ping",sent_at:Date.now()}});let cursor=0,found=false;for(let n=0;n<10&&!found;n++){await new Promise(r=>setTimeout(r,1500));const d=await rsCall({action:"poll",session_id:pairData.session_id,role:"controller",token:pairData.controller_token,after_id:cursor});for(const s of(d.signals||[])){cursor=Math.max(cursor,s.id);if(s.payload&&s.payload.type==="pong")found=true}}pairMsg(found?"সফল! Samsung Galaxy A01 অনলাইনে আছে এবং উত্তর দিয়েছে।":"এখনো উত্তর পাওয়া যায়নি। Samsung-এ অ্যাপটি খোলা রাখুন, তারপর আবার চেষ্টা করুন।")}catch(e){const msg=e.message||"অজানা সমস্যা";if(/expired|revoked|not found|invalid session/i.test(msg)){localStorage.removeItem("rs_pc_pair");pairData=null;testBtn.disabled=true;pairMsg("পুরোনো সংযোগের মেয়াদ শেষ হয়েছে। Samsung-এ নতুন কোড তৈরি করে আবার সংযুক্ত করুন।");}else{pairMsg("পরীক্ষা করা যায়নি: "+msg)}}finally{testBtn.disabled=!pairData}});
 </script></body></html>
