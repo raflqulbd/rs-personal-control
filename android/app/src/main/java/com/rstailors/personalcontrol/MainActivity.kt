@@ -171,16 +171,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createPairing(force: Boolean) {
+        val previousSessionId = sessionId
+        val previousDeviceToken = deviceToken
         if (force) {
             polling = false
             main.removeCallbacksAndMessages(null)
-            prefs.edit().remove("session_id").remove("device_token").apply()
-            sessionId = null; deviceToken = null; cursor = 0
-            prefs.edit().remove("signal_cursor").apply()
+            if (prefs.getBoolean("camera_session_active", false)) {
+                val stopIntent = android.content.Intent(this, CameraSessionService::class.java)
+                    .setAction(CameraSessionService.ACTION_STOP)
+                try { startService(stopIntent) } catch (_: Exception) {}
+            }
         }
         show("নিরাপদ সংযোগ তৈরি হচ্ছে…")
         worker.execute {
+            var previousSessionRevoked = false
             try {
+                if (force && !previousSessionId.isNullOrBlank() && !previousDeviceToken.isNullOrBlank()) {
+                    request(JSONObject().put("action", "revoke")
+                        .put("session_id", previousSessionId)
+                        .put("role", "device")
+                        .put("token", previousDeviceToken))
+                    previousSessionRevoked = true
+                }
+                if (force) {
+                    prefs.edit().remove("session_id").remove("device_token").remove("signal_cursor").apply()
+                    sessionId = null; deviceToken = null; cursor = 0
+                }
                 val result = request(JSONObject().put("action", "create-device"))
                 sessionId = result.getString("session_id")
                 deviceToken = result.getString("device_token")
@@ -189,7 +205,16 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putLong("signal_cursor", 0L).apply()
                 runOnUiThread { code?.text = result.getString("pairing_code"); show("কোড তৈরি হয়েছে। iPhone-এ লিখুন।") }
                 beginPolling()
-            } catch (e: Exception) { show("সংযোগ তৈরি হয়নি: ${e.message ?: "নেটওয়ার্ক সমস্যা"}") }
+            } catch (e: Exception) {
+                if (force && !previousSessionRevoked && !previousSessionId.isNullOrBlank() && !previousDeviceToken.isNullOrBlank()) {
+                    sessionId = previousSessionId
+                    deviceToken = previousDeviceToken
+                    prefs.edit().putString("session_id", previousSessionId)
+                        .putString("device_token", previousDeviceToken).apply()
+                    beginPolling()
+                }
+                show("সংযোগ তৈরি হয়নি: ${e.message ?: "নেটওয়ার্ক সমস্যা"}")
+            }
         }
     }
 
