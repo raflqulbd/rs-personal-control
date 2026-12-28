@@ -45,13 +45,23 @@ class CameraSessionService : Service() {
             stopSession()
             return START_NOT_STICKY
         }
-        if (intent?.action != ACTION_START) return START_NOT_STICKY
+        // Android may recreate a sticky foreground service with a null intent after
+        // reclaiming the process. Resume only an explicitly active, previously approved
+        // camera session; never start the camera from an unrelated/null launch.
+        val resumeApprovedSession = intent == null && prefs.getBoolean("camera_session_active", false)
+        if (intent?.action != ACTION_START && !resumeApprovedSession) return START_NOT_STICKY
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("camera_session_active", false).apply()
             stopSelf()
             return START_NOT_STICKY
         }
+        // Ignore duplicate START intents while an existing camera peer is alive.
+        if (peer != null) {
+            if (!polling) beginPolling()
+            return START_STICKY
+        }
         createChannel()
-        startForeground(ID, buildNotification("ক্যামেরা সেশন চালু হচ্ছে"))
+        startForeground(ID, buildNotification(if (resumeApprovedSession) "আগের অনুমোদিত ক্যামেরা সেশন পুনরায় চালু হচ্ছে" else "ক্যামেরা সেশন চালু হচ্ছে"))
         prefs.edit().putBoolean("camera_session_active", true).apply()
         cursor = prefs.getLong("signal_cursor", 0L)
         lastControllerSignalAt = System.currentTimeMillis()
@@ -67,7 +77,7 @@ class CameraSessionService : Service() {
         }
         startApprovedCamera()
         if (peer != null) beginPolling() else return START_NOT_STICKY
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun createChannel() {
