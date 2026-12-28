@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
         polling = false
         main.removeCallbacksAndMessages(null)
         stopCamera("অ্যাপ বন্ধ হয়েছে।")
-        status = null; code = null; start = null; stop = null
+        status = null; code = null; start = null
         worker.shutdown()
         super.onDestroy()
     }
