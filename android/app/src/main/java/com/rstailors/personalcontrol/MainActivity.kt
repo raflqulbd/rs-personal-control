@@ -212,12 +212,21 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { code?.text = result.getString("pairing_code"); show("কোড তৈরি হয়েছে। iPhone-এ লিখুন।") }
                 beginPolling()
             } catch (e: Exception) {
-                if (force && !previousSessionRevoked && !previousSessionId.isNullOrBlank() && !previousDeviceToken.isNullOrBlank()) {
+                // A forced re-pair means the saved session was already known to be stale.
+                // Never restore those credentials after a failed create-device request;
+                // doing so traps the app in "আগের সংযোগ সংরক্ষিত" with an expired session.
+                if (!force && !previousSessionId.isNullOrBlank() && !previousDeviceToken.isNullOrBlank()) {
                     sessionId = previousSessionId
                     deviceToken = previousDeviceToken
                     prefs.edit().putString("session_id", previousSessionId)
                         .putString("device_token", previousDeviceToken).apply()
                     beginPolling()
+                } else if (force) {
+                    sessionId = null
+                    deviceToken = null
+                    prefs.edit().remove("session_id").remove("device_token")
+                        .remove("signal_cursor").apply()
+                    runOnUiThread { code?.text = "নতুন কোড তৈরি হয়নি" }
                 }
                 show("সংযোগ তৈরি হয়নি: ${e.message ?: "নেটওয়ার্ক সমস্যা"}")
             }
