@@ -6,11 +6,13 @@ android {
     namespace = "com.rstailors.personalcontrol"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.rstailors.personalcontrol.test2"
+        // Restore the original package ID used by the first RS Companion builds.
+        // The user will uninstall the test2 package before installing this clean build.
+        applicationId = "com.rstailors.personalcontrol"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
