@@ -187,11 +187,17 @@ class MainActivity : ComponentActivity() {
             var previousSessionRevoked = false
             try {
                 if (force && !previousSessionId.isNullOrBlank() && !previousDeviceToken.isNullOrBlank()) {
-                    request(JSONObject().put("action", "revoke")
-                        .put("session_id", previousSessionId)
-                        .put("role", "device")
-                        .put("token", previousDeviceToken))
-                    previousSessionRevoked = true
+                    // Revocation is best-effort: an expired/revoked old session may reject
+                    // this request. That must not block creation of a fresh pairing session.
+                    try {
+                        request(JSONObject().put("action", "revoke")
+                            .put("session_id", previousSessionId)
+                            .put("role", "device")
+                            .put("token", previousDeviceToken))
+                        previousSessionRevoked = true
+                    } catch (_: Exception) {
+                        // Continue to create-device below; never keep polling with known-stale credentials.
+                    }
                 }
                 if (force) {
                     prefs.edit().remove("session_id").remove("device_token").remove("signal_cursor").apply()
